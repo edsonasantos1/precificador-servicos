@@ -9,8 +9,16 @@
 <meta name="theme-color" content="#14313a">
 <meta name="description" content="Calcule quanto cobrar por um serviço, com custos, regime tributário e a reforma tributária (CBS e IBS).">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="application-name" content="Precificador">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Precificador">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<meta name="msapplication-TileColor" content="#14313a">
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* Layout: tela de orçamento (entradas do trabalho + preço lado a lado; empilha no celular) e tela de configuração da empresa. */
@@ -144,17 +152,53 @@ details.det[open] > summary::after { content: "−" }
 .legal a { color: var(--accent) }
 .foot { margin-top: 20px; font-size: .8rem; color: var(--muted); max-width: 70ch }
 @media (prefers-reduced-motion: no-preference) { .bar i, .yr .track i { transition: width .25s ease } }
+
+/* App instalado: área da barra de status, convite para instalar e instruções por aparelho */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
+body { -webkit-tap-highlight-color: transparent }
+.wrap { padding-top: calc(16px + env(safe-area-inset-top, 0px)) }
+@media (display-mode: standalone) {
+  body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: env(safe-area-inset-top, 0px); background: #14313a; z-index: 10 }
+  .so-navegador { display: none !important }
+}
+.install { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 4px 12px; align-items: center; margin-bottom: 12px; padding: 12px 14px;
+  border: 1px solid var(--accent); border-radius: var(--r); background: var(--accent-soft); font-size: .88rem }
+.install img { width: 48px; height: 48px; border-radius: 11px; grid-row: span 2 }
+.install p { margin: 0 }
+.install .acoes { grid-column: 2; display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px }
+dialog.instalar { border: 1px solid var(--line); border-radius: 14px; padding: 0; background: var(--surface); color: var(--ink); width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px) }
+dialog.instalar::backdrop { background: rgb(0 0 0 / .45) }
+dialog.instalar .in { padding: 18px; display: grid; gap: 12px }
+dialog.instalar .topo { display: flex; gap: 12px; align-items: center }
+dialog.instalar .topo img { width: 44px; height: 44px; border-radius: 10px }
+dialog.instalar ol { margin: 0; padding-left: 1.3em; display: grid; gap: 10px }
+dialog.instalar li::marker { font-weight: 600; color: var(--accent) }
+dialog.instalar .sym { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 4px; border: 1px solid var(--line); border-radius: 6px; vertical-align: middle; font-family: var(--f-num); background: var(--bg) }
+dialog.instalar .sym svg { width: 16px; height: 16px }
+dialog.instalar .outros { font-size: .84rem }
+dialog.instalar .outros summary { cursor: pointer; color: var(--accent) }
+dialog.instalar .outros div { display: grid; gap: 6px; margin-top: 8px }
+dialog.instalar .outros p { margin: 0 }
+dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
     <h1>Precificador de Serviços</h1>
-    <nav style="display:flex;gap:8px">
+    <nav style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" id="btn-instalar" class="so-navegador" hidden>Instalar app</button>
       <button type="button" id="go-orcamento" hidden>← Voltar ao orçamento</button>
       <button type="button" id="go-empresa">Empresa e custos</button>
     </nav>
   </header>
+
+  <section id="instalar-convite" class="install so-navegador" aria-labelledby="instalar-titulo" hidden>
+    <img src="icon-192.png" alt="">
+    <p><b id="instalar-titulo">Instale o Precificador</b></p>
+    <p>Fica com ícone na tela inicial, abre sem a barra do navegador e funciona sem internet.</p>
+    <div class="acoes"><button type="button" class="primary" id="convite-instalar">Instalar</button><button type="button" id="convite-depois">Agora não</button></div>
+  </section>
 
   <!-- ===== Tela 1: orçamento rápido ===== -->
   <section id="aviso-legal" class="legal" aria-labelledby="aviso-titulo" hidden>
@@ -279,11 +323,20 @@ details.det[open] > summary::after { content: "−" }
   <p class="foot">Cálculo orientativo com as regras da LC 214/2025, LC 123/2006 e LC 224/2025 vigentes em dezembro de 2026 e alíquotas de referência estimadas (CBS 8,8% e IBS 17,7% a partir de 2033). Confirme com seu contador antes de fechar preços. Os dados ficam só neste aparelho. <a href="termos.html">Termos de uso</a> · <a href="privacidade.html">Privacidade</a></p>
 </div>
 <div class="mobilebar" id="mobilebar"><span>Cobre</span><b id="mb-total">–</b><button type="button" id="mb-ver">Ver detalhes</button></div>
+<dialog class="instalar" id="dlg-instalar" aria-labelledby="dlg-instalar-titulo">
+  <div class="in">
+    <div class="topo"><img src="icon-192.png" alt=""><div><h2 id="dlg-instalar-titulo">Instalar o Precificador</h2><p class="hint" id="dlg-instalar-onde"></p></div></div>
+    <ol id="dlg-instalar-passos"></ol>
+    <details class="outros"><summary>Instruções para outro aparelho ou navegador</summary><div id="dlg-instalar-outros"></div></details>
+    <div class="fim"><button type="button" class="primary" id="dlg-instalar-ok">Entendi</button></div>
+  </div>
+</dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="sr-only" id="sr-status" role="status" aria-live="polite"></div>
 
 <script src="calc.js"></script>
 <script src="app.js"></script>
+<script src="pwa.js"></script>
 <!--BODY-END-->
 </body>
 </html>

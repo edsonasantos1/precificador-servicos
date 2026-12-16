@@ -57,8 +57,11 @@ h2 { font: 600 1.05rem/1.3 var(--f-display); margin: 0 }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow) }
 .body { padding: 18px; display: grid; gap: 14px }
 .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px }
-label.f { display: grid; gap: 4px; font-size: .84rem; color: var(--muted); min-width: 0 }
-input, select { font: 15px var(--f-body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; width: 100%; min-width: 0; transition: border-color .15s, background .15s }
+label.f { display: grid; grid-template-rows: 1fr auto; gap: 4px; font-size: .84rem; color: var(--muted); min-width: 0 }
+label.f > span { align-self: end }
+input, select { font: 1rem/1.25 var(--f-body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; height: 46px; width: 100%; min-width: 0; transition: border-color .15s, background .15s }
+input[type="checkbox"] { height: auto; padding: 0 }
+input.num { text-align: right }
 input:focus, select:focus { border-color: var(--accent); background: var(--surface) }
 input.num { font-family: var(--f-num); font-variant-numeric: tabular-nums }
 input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
@@ -95,11 +98,12 @@ button.link { border: 0; background: none; color: var(--accent); padding: 2px 0;
 .ct { font: 700 1.2rem/1.2 var(--f-display); margin: 0 0 6px; display: flex; align-items: center; gap: 10px }
 .ct .n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font: 700 .9rem var(--f-display); flex: none }
 .tarefas { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
-.tarefas li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 1rem }
+.tarefas li { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 4px 6px 4px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 1rem }
 .tarefas li span { flex: 1; min-width: 0; overflow-wrap: anywhere }
 .tarefas li button { border: 0; background: transparent; font-size: 1.2rem; padding: 2px 8px; color: var(--muted) }
 .add-tarefa { display: flex; gap: 8px }
-.add-tarefa input { flex: 1; min-width: 0; font-size: 1rem }
+.add-tarefa input { flex: 1; min-width: 0 }
+.add-tarefa button, .fixo button { height: 46px }
 .svc { display: grid; gap: 8px }
 .svc-now { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap }
 .svc-now b { font-weight: 600 }
@@ -114,12 +118,12 @@ button.link { border: 0; background: none; color: var(--accent); padding: 2px 0;
 .q .opts button[aria-pressed="true"] { background: var(--accent); color: var(--surface); border-color: var(--accent) }
 .main-in { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
 @media (max-width: 520px) { .main-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) } .main-in label:first-child { grid-column: 1 / -1 } }
-.main-in input { font: 500 1.4rem var(--f-num); padding: 10px 12px }
+.main-in input { font-weight: 500 }
 .margin-row { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; font-size: .95rem; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft) }
 .margin-row > span:first-child { font-weight: 600 }
 .stepper { display: inline-flex; align-items: center; border: 1px solid var(--accent); border-radius: 10px; overflow: hidden; background: var(--surface) }
-.stepper button { border: 0; border-radius: 0; padding: 8px 14px; font-size: 1.1rem; color: var(--accent); font-weight: 700 }
-.stepper input { width: 70px; border: 0; border-radius: 0; text-align: center; background: var(--surface); font: 600 1.2rem var(--f-num) }
+.stepper button { border: 0; border-radius: 0; height: 44px; padding: 0 14px; font-size: 1.1rem; color: var(--accent); font-weight: 700 }
+.stepper input { width: 70px; height: 44px; border: 0; border-radius: 0; text-align: center; background: var(--surface); font-weight: 600 }
 details.more > summary { cursor: pointer; color: var(--accent); font-size: .9rem; font-weight: 500 }
 details.more[open] > summary { margin-bottom: 12px }
 
@@ -136,7 +140,7 @@ details.more[open] > summary { margin-bottom: 12px }
 .price-sub { font-size: .84rem; color: rgb(255 255 255 / .8) }
 .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
 .kpi { display: grid; gap: 1px; padding: 10px 11px; border-radius: 12px; background: rgb(255 255 255 / .1); font-size: .74rem; color: rgb(255 255 255 / .78); min-width: 0 }
-.kpi b { font: 600 1.02rem var(--f-num); color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.kpi b { font: 600 .92rem var(--f-num); color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .kpi em { font-style: normal; font-weight: 600; color: #fff }
 .kpi.lucro { background: #fff; color: var(--muted) }
 .kpi.lucro b { color: #0b7a6b } .kpi.lucro em { color: #0b7a6b }
@@ -184,6 +188,19 @@ details.det[open] > summary::after { content: "−" }
 }
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: .9rem; z-index: 9 }
 
+/* Barra do orçamento e orçamentos salvos */
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px }
+.toolbar button { height: 44px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px }
+.salvo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 14px 16px; border-top: 1px solid var(--line) }
+.salvo:first-child { border-top: 0 }
+.salvo b { font: 600 1rem var(--f-display) }
+.salvo .v { font: 600 1.05rem var(--f-num); color: var(--accent); white-space: nowrap }
+.salvo .meta { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere }
+.salvo .acoes { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap }
+.salvo .acoes button { height: 38px; padding: 0 12px }
+.salvo.atual { background: var(--accent-soft) }
+.vazio { padding: 18px; color: var(--muted); margin: 0 }
+
 /* Alíquotas de CBS e IBS */
 .aliq { width: 100%; border-collapse: collapse; font-size: .9rem }
 .aliq th { text-align: left; font: 500 .74rem var(--f-num); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 0 6px 8px }
@@ -191,7 +208,7 @@ details.det[open] > summary::after { content: "−" }
 .aliq td:first-child { font: 600 .95rem var(--f-num); white-space: nowrap }
 .aliq td small { display: block; font-size: .72rem; color: var(--muted); font-family: var(--f-body); font-weight: 400 }
 .aliq .pctin { position: relative }
-.aliq .pctin input { padding-right: 26px; text-align: right }
+.aliq .pctin input { padding-right: 28px }
 .aliq .pctin::after { content: "%"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: .85rem }
 .aliq tr.mudou td:first-child { color: var(--warn) }
 .aliq tr.atual td { background: var(--accent-soft) }
@@ -199,7 +216,7 @@ details.det[open] > summary::after { content: "−" }
 /* Configuração */
 .cfg { display: grid; gap: 12px; max-width: 760px }
 .fixos { display: grid; gap: 8px }
-.fixo { display: grid; grid-template-columns: minmax(0, 1fr) 120px 34px; gap: 8px }
+.fixo { display: grid; grid-template-columns: minmax(0, 1fr) 140px 46px; gap: 8px }
 .fixo button { padding: 0; font-size: 1.1rem; color: var(--muted) }
 .total-line { display: flex; justify-content: space-between; font-size: .9rem; border-top: 1px dashed var(--line); padding-top: 8px }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0 }
@@ -267,12 +284,17 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
   </section>
 
   <section id="view-orcamento">
+    <div class="toolbar">
+      <button type="button" class="primary" id="btn-novo">+ Novo orçamento</button>
+      <button type="button" id="btn-salvos" data-go="#salvos">Orçamentos salvos <span class="chip" id="n-salvos">0</span></button>
+    </div>
     <p class="alert" id="aviso-exemplo" hidden style="margin-bottom:12px">Os dados da empresa são de exemplo. <button type="button" class="link" id="cfg-agora">Preencher os da minha empresa</button></p>
     <div class="quick">
       <div class="stack">
         <div class="card"><div class="body">
           <div class="svc">
             <h2 class="ct"><span class="n">1</span>O que precisa ser feito?</h2>
+            <label class="f"><span>Cliente (opcional)</span><input id="o-cliente" type="text" data-k="cliente" autocomplete="off" placeholder="Nome do cliente"></label>
             <p class="hint">Liste cada tarefa do serviço. Ex.: consertar a ventoinha, pintar o quarto.</p>
             <ul class="tarefas" id="tarefas"></ul>
             <form class="add-tarefa" id="form-tarefa">
@@ -285,13 +307,13 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
         <div class="card"><div class="body">
           <h2 class="ct"><span class="n">2</span>Quanto trabalho dá?</h2>
           <div class="main-in">
-            <label class="f"><span>Horas de trabalho</span><input id="t-horas" class="num" inputmode="decimal" data-k="trabalho.horas" data-num></label>
-            <label class="f"><span>Material (R$)</span><input id="t-materiais" class="num" inputmode="decimal" data-k="trabalho.materiais" data-num></label>
-            <label class="f"><span>Deslocamento (km)</span><input id="t-km" class="num" inputmode="decimal" data-k="trabalho.km" data-num></label>
+            <label class="f"><span>Horas de trabalho</span><input id="t-horas" class="num" data-mask="dec" inputmode="decimal" data-k="trabalho.horas" data-num></label>
+            <label class="f"><span>Material (R$)</span><input id="t-materiais" class="num" data-mask="moeda" inputmode="decimal" data-k="trabalho.materiais" data-num></label>
+            <label class="f"><span>Deslocamento (km)</span><input id="t-km" class="num" data-mask="dec" inputmode="decimal" data-k="trabalho.km" data-num></label>
           </div>
           <div class="margin-row">
             <span>Quanto quero ganhar</span>
-            <span class="stepper"><button type="button" id="m-menos" aria-label="Diminuir margem">−</button><input id="t-margem" class="num" inputmode="decimal" data-k="trabalho.margemPct" data-num aria-label="Margem de lucro em %"><button type="button" id="m-mais" aria-label="Aumentar margem">+</button></span>
+            <span class="stepper"><button type="button" id="m-menos" aria-label="Diminuir margem">−</button><input id="t-margem" class="num" data-mask="pct" inputmode="decimal" data-k="trabalho.margemPct" data-num aria-label="Margem de lucro em %"><button type="button" id="m-mais" aria-label="Aumentar margem">+</button></span>
             <span class="hint">% do preço, já descontados custos e impostos</span>
           </div>
         </div></div>
@@ -317,12 +339,12 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
       <p class="hint">Preencha só o que se aplica a este serviço. O preço na tela inicial se atualiza sozinho.</p>
       <div class="card"><div class="body">
         <div class="row">
-          <label class="f"><span>Terceiros ou subcontratados (R$)</span><input id="t-terceiros" class="num" inputmode="decimal" data-k="trabalho.terceiros" data-num></label>
-          <label class="f"><span>Outros custos (R$)</span><input id="t-outros" class="num" inputmode="decimal" data-k="trabalho.outros" data-num></label>
-          <label class="f"><span>Horas de viagem</span><input id="t-hviagem" class="num" inputmode="decimal" data-k="trabalho.horasViagem" data-num></label>
-          <label class="f"><span>Pedágio e estacionamento (R$)</span><input id="t-pedagio" class="num" inputmode="decimal" data-k="trabalho.pedagios" data-num></label>
-          <label class="f"><span>Comissão e taxas de cartão (%)</span><input id="t-comissao" class="num" inputmode="decimal" data-k="trabalho.comissaoPct" data-num></label>
-          <label class="f" data-show="presumido real simples_hibrido"><span>Compras com CBS/IBS destacado (%)</span><input id="t-credito" class="num" inputmode="decimal" data-k="trabalho.comprasComCreditoPct" data-num></label>
+          <label class="f"><span>Terceiros ou subcontratados (R$)</span><input id="t-terceiros" class="num" data-mask="moeda" inputmode="decimal" data-k="trabalho.terceiros" data-num></label>
+          <label class="f"><span>Outros custos (R$)</span><input id="t-outros" class="num" data-mask="moeda" inputmode="decimal" data-k="trabalho.outros" data-num></label>
+          <label class="f"><span>Horas de viagem</span><input id="t-hviagem" class="num" data-mask="dec" inputmode="decimal" data-k="trabalho.horasViagem" data-num></label>
+          <label class="f"><span>Pedágio e estacionamento (R$)</span><input id="t-pedagio" class="num" data-mask="moeda" inputmode="decimal" data-k="trabalho.pedagios" data-num></label>
+          <label class="f"><span>Comissão e taxas de cartão (%)</span><input id="t-comissao" class="num" data-mask="pct" inputmode="decimal" data-k="trabalho.comissaoPct" data-num></label>
+          <label class="f" data-show="presumido real simples_hibrido"><span>Compras com CBS/IBS destacado (%)</span><input id="t-credito" class="num" data-mask="pct" inputmode="decimal" data-k="trabalho.comprasComCreditoPct" data-num></label>
           <label class="f"><span>Ano do cálculo</span><select id="empresa-ano" data-k="empresa.ano" data-num></select></label>
         </div>
       </div></div>
@@ -339,6 +361,15 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
         <table class="aliq"><thead><tr><th>Ano</th><th>CBS</th><th>IBS</th></tr></thead><tbody id="aliq-corpo"></tbody></table>
         <button type="button" id="aliq-padrao" style="justify-self:start">Voltar aos valores padrão</button>
       </div></div>
+      <button type="button" class="primary voltar">Voltar ao orçamento</button>
+    </div>
+  </section>
+
+  <section id="view-salvos" hidden>
+    <div class="page">
+      <h2 class="ph">Orçamentos salvos</h2>
+      <p class="hint">Ficam guardados neste aparelho. Abra para continuar ou alterar, ou baixe um arquivo para enviar ou imprimir.</p>
+      <div class="card" id="salvos-corpo"></div>
       <button type="button" class="primary voltar">Voltar ao orçamento</button>
     </div>
   </section>
@@ -382,14 +413,14 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
               <option value="presumido">Lucro Presumido</option>
               <option value="real">Lucro Real</option>
             </select></label>
-          <label class="f"><span>Faturamento dos últimos 12 meses (R$)</span><input id="empresa-rbt12" class="num" inputmode="decimal" data-k="empresa.rbt12" data-num></label>
+          <label class="f"><span>Faturamento dos últimos 12 meses (R$)</span><input id="empresa-rbt12" class="num" data-mask="moeda" inputmode="decimal" data-k="empresa.rbt12" data-num></label>
         </div>
         <div class="row">
           <label class="f" data-show="simples simples_hibrido"><span>Anexo do Simples</span>
             <select id="empresa-anexo" data-k="empresa.anexo"><option value="III">Anexo III</option><option value="IV">Anexo IV</option><option value="V">Anexo V</option></select></label>
-          <label class="f" data-show="simples simples_hibrido"><span>Folha dos últimos 12 meses, com pró-labore (R$)</span><input id="empresa-folha12" class="num" inputmode="decimal" data-k="empresa.folha12" data-num></label>
-          <label class="f" data-show="presumido real simples simples_hibrido"><span>ISS do município (%)</span><input id="empresa-iss" class="num" inputmode="decimal" data-k="empresa.issPct" data-num></label>
-          <label class="f" data-show="mei"><span>DAS-MEI mensal (R$)</span><input id="empresa-dasmei" class="num" inputmode="decimal" data-k="empresa.dasMei" data-num></label>
+          <label class="f" data-show="simples simples_hibrido"><span>Folha dos últimos 12 meses, com pró-labore (R$)</span><input id="empresa-folha12" class="num" data-mask="moeda" inputmode="decimal" data-k="empresa.folha12" data-num></label>
+          <label class="f" data-show="presumido real simples simples_hibrido"><span>ISS do município (%)</span><input id="empresa-iss" class="num" data-mask="pct" inputmode="decimal" data-k="empresa.issPct" data-num></label>
+          <label class="f" data-show="mei"><span>DAS-MEI mensal (R$)</span><input id="empresa-dasmei" class="num" data-mask="moeda" inputmode="decimal" data-k="empresa.dasMei" data-num></label>
         </div>
         <label class="chk" data-show="presumido real"><input type="checkbox" id="empresa-lucroalto" data-k="empresa.lucroAlto"><span>O lucro passa de R$ 20 mil por mês (adicional de 10% do IRPJ). No Presumido, se o faturamento estiver preenchido, o app calcula o adicional sozinho.</span></label>
         <p class="hint" id="hint-regime"></p>
@@ -413,9 +444,9 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
         <div class="fixos" id="fixos"></div>
         <button type="button" class="link" id="add-fixo" style="justify-self:start">+ Adicionar despesa</button>
         <div class="row">
-          <label class="f"><span>Pró-labore (R$/mês)</span><input id="custos-prolabore" class="num" inputmode="decimal" data-k="custos.proLabore" data-num></label>
-          <label class="f"><span>Salários da equipe (R$/mês)</span><input id="custos-salarios" class="num" inputmode="decimal" data-k="custos.salarios" data-num></label>
-          <label class="f"><span>Encargos sobre salários (%)</span><input id="custos-encargos" class="num" inputmode="decimal" data-k="custos.encargosPct" data-num></label>
+          <label class="f"><span>Pró-labore (R$/mês)</span><input id="custos-prolabore" class="num" data-mask="moeda" inputmode="decimal" data-k="custos.proLabore" data-num></label>
+          <label class="f"><span>Salários da equipe (R$/mês)</span><input id="custos-salarios" class="num" data-mask="moeda" inputmode="decimal" data-k="custos.salarios" data-num></label>
+          <label class="f"><span>Encargos sobre salários (%)</span><input id="custos-encargos" class="num" data-mask="pct" inputmode="decimal" data-k="custos.encargosPct" data-num></label>
         </div>
         <div class="total-line" id="linha-inss" hidden><span>INSS patronal de 20% sobre o pró-labore (calculado)</span><b id="out-inss">–</b></div>
         <div class="total-line"><span>Custo fixo total do mês</span><b id="out-mensal">–</b></div>
@@ -424,11 +455,11 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
       <div class="card"><div class="body">
         <h2>Horas disponíveis</h2>
         <div class="row">
-          <label class="f"><span>Pessoas que executam o serviço</span><input id="custos-pessoas" class="num" inputmode="decimal" data-k="custos.pessoas" data-num></label>
-          <label class="f"><span>Horas por dia</span><input id="custos-horasdia" class="num" inputmode="decimal" data-k="custos.horasDia" data-num></label>
-          <label class="f"><span>Dias trabalhados no mês</span><input id="custos-dias" class="num" inputmode="decimal" data-k="custos.diasMes" data-num></label>
-          <label class="f"><span>Produtividade (%)</span><input id="custos-prod" class="num" inputmode="decimal" data-k="custos.produtividadePct" data-num></label>
-          <label class="f"><span>Custo por km rodado (R$)</span><input id="t-rskm" class="num" inputmode="decimal" data-k="trabalho.rsKm" data-num></label>
+          <label class="f"><span>Pessoas que executam o serviço</span><input id="custos-pessoas" class="num" data-mask="int" inputmode="decimal" data-k="custos.pessoas" data-num></label>
+          <label class="f"><span>Horas por dia</span><input id="custos-horasdia" class="num" data-mask="dec" inputmode="decimal" data-k="custos.horasDia" data-num></label>
+          <label class="f"><span>Dias trabalhados no mês</span><input id="custos-dias" class="num" data-mask="int" inputmode="decimal" data-k="custos.diasMes" data-num></label>
+          <label class="f"><span>Produtividade (%)</span><input id="custos-prod" class="num" data-mask="pct" inputmode="decimal" data-k="custos.produtividadePct" data-num></label>
+          <label class="f"><span>Custo por km rodado (R$)</span><input id="t-rskm" class="num" data-mask="moeda" inputmode="decimal" data-k="trabalho.rsKm" data-num></label>
         </div>
         <div class="total-line"><span>Custo da hora produtiva</span><b id="out-custohora">–</b></div>
       </div></div>

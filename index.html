@@ -71,6 +71,17 @@ button.link { border: 0; background: none; color: var(--accent); padding: 2px 0;
 /* Orçamento rápido */
 .quick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 16px; align-items: start }
 @media (max-width: 860px) { .quick { grid-template-columns: minmax(0, 1fr) } }
+.stack { display: grid; gap: 16px }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 16px }
+.tile { display: grid; gap: 2px; text-align: left; align-content: start; padding: 14px 16px; border-radius: var(--r); background: var(--surface); min-height: 72px }
+.tile b { font: 600 .95rem var(--f-display); color: var(--accent) }
+.tile span { font-size: .8rem; color: var(--muted) }
+.tile:hover { border-color: var(--accent); background: var(--accent-soft) }
+.page { display: grid; gap: 14px; max-width: 760px }
+.page .voltar { justify-self: start }
+.ph { font: 700 1.2rem/1.2 var(--f-display) }
+.page .card > .sec:first-child { border-top: 0 }
+.price-head .ctx { margin-top: 6px }
 .svc { display: grid; gap: 8px }
 .svc-now { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap }
 .svc-now b { font-weight: 600 }
@@ -189,7 +200,6 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
     <nav style="display:flex;gap:8px;flex-wrap:wrap">
       <button type="button" id="btn-instalar" class="so-navegador" hidden>Instalar app</button>
       <button type="button" id="go-orcamento" hidden>← Voltar ao orçamento</button>
-      <button type="button" id="go-empresa">Empresa e custos</button>
     </nav>
   </header>
 
@@ -211,42 +221,87 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
   <section id="view-orcamento">
     <p class="alert" id="aviso-exemplo" hidden style="margin-bottom:12px">Os dados da empresa são de exemplo. <button type="button" class="link" id="cfg-agora">Preencher os da minha empresa</button></p>
     <div class="quick">
-      <div class="card"><div class="body">
-        <div class="svc">
-          <span class="eyebrow">Serviço</span>
-          <div class="svc-now" id="svc-now"></div>
-          <div class="recents" id="recentes"></div>
-          <input id="busca" type="search" placeholder="Buscar outro serviço: nome ou código (ex.: 17.19)" autocomplete="off" aria-label="Buscar serviço">
-          <div class="results" id="resultados" hidden></div>
-          <div id="perguntas" class="svc"></div>
-        </div>
-
-        <div class="main-in">
-          <label class="f"><span>Tempo de execução (horas)</span><input id="t-horas" class="num" inputmode="decimal" data-k="trabalho.horas" data-num></label>
-          <label class="f"><span>Material (R$)</span><input id="t-materiais" class="num" inputmode="decimal" data-k="trabalho.materiais" data-num></label>
-          <label class="f"><span>Deslocamento (km)</span><input id="t-km" class="num" inputmode="decimal" data-k="trabalho.km" data-num></label>
-        </div>
-        <div class="margin-row">
-          <span>Margem de lucro</span>
-          <span class="stepper"><button type="button" id="m-menos" aria-label="Diminuir margem">−</button><input id="t-margem" class="num" inputmode="decimal" data-k="trabalho.margemPct" data-num aria-label="Margem de lucro em %"><button type="button" id="m-mais" aria-label="Aumentar margem">+</button></span>
-          <span class="hint">% do preço, depois de custos e tributos</span>
-        </div>
-
-        <details class="more" id="mais-ajustes">
-          <summary>Mais ajustes deste trabalho</summary>
-          <div class="row">
-            <label class="f"><span>Terceiros ou subcontratados (R$)</span><input id="t-terceiros" class="num" inputmode="decimal" data-k="trabalho.terceiros" data-num></label>
-            <label class="f"><span>Outros custos (R$)</span><input id="t-outros" class="num" inputmode="decimal" data-k="trabalho.outros" data-num></label>
-            <label class="f"><span>Horas de viagem</span><input id="t-hviagem" class="num" inputmode="decimal" data-k="trabalho.horasViagem" data-num></label>
-            <label class="f"><span>Pedágio e estacionamento (R$)</span><input id="t-pedagio" class="num" inputmode="decimal" data-k="trabalho.pedagios" data-num></label>
-            <label class="f"><span>Comissão e taxas de cartão (%)</span><input id="t-comissao" class="num" inputmode="decimal" data-k="trabalho.comissaoPct" data-num></label>
-            <label class="f" data-show="presumido real simples_hibrido"><span>Compras com CBS/IBS destacado (%)</span><input id="t-credito" class="num" inputmode="decimal" data-k="trabalho.comprasComCreditoPct" data-num></label>
-            <label class="f"><span>Ano do cálculo</span><select id="empresa-ano" data-k="empresa.ano" data-num></select></label>
+      <div class="stack">
+        <div class="card"><div class="body">
+          <div class="svc">
+            <span class="eyebrow">1 · Qual serviço?</span>
+            <div class="svc-now" id="svc-now"></div>
+            <div class="recents" id="recentes"></div>
+            <input id="busca" type="search" placeholder="Buscar pelo nome ou código (ex.: instalação, 17.19)" autocomplete="off" aria-label="Buscar serviço">
+            <div class="results" id="resultados" hidden></div>
+            <div id="perguntas" class="svc"></div>
           </div>
-        </details>
-      </div></div>
+        </div></div>
+
+        <div class="card"><div class="body">
+          <span class="eyebrow">2 · Quanto trabalho dá?</span>
+          <div class="main-in">
+            <label class="f"><span>Horas de trabalho</span><input id="t-horas" class="num" inputmode="decimal" data-k="trabalho.horas" data-num></label>
+            <label class="f"><span>Material (R$)</span><input id="t-materiais" class="num" inputmode="decimal" data-k="trabalho.materiais" data-num></label>
+            <label class="f"><span>Deslocamento (km)</span><input id="t-km" class="num" inputmode="decimal" data-k="trabalho.km" data-num></label>
+          </div>
+          <div class="margin-row">
+            <span>Quanto quero ganhar</span>
+            <span class="stepper"><button type="button" id="m-menos" aria-label="Diminuir margem">−</button><input id="t-margem" class="num" inputmode="decimal" data-k="trabalho.margemPct" data-num aria-label="Margem de lucro em %"><button type="button" id="m-mais" aria-label="Aumentar margem">+</button></span>
+            <span class="hint">% do preço, já descontados custos e impostos</span>
+          </div>
+        </div></div>
+      </div>
 
       <aside class="card price" id="preco" aria-label="Preço calculado"></aside>
+    </div>
+
+    <nav class="tiles" aria-label="Mais informações">
+      <button type="button" class="tile" data-go="#calculo"><b>Como o preço é formado</b><span>Custos, impostos e lucro</span></button>
+      <button type="button" class="tile" data-go="#prazo"><b>Preço a prazo</b><span>Parcelas e juros</span></button>
+      <button type="button" class="tile" data-go="#anos"><b>Preço em outros anos</b><span>Efeito da reforma tributária</span></button>
+      <button type="button" class="tile" data-go="#ajustes"><b>Mais ajustes</b><span>Terceiros, viagem, comissão, ano</span></button>
+      <button type="button" class="tile" data-go="#empresa"><b>Minha empresa e custos</b><span>Regime, despesas e horas</span></button>
+    </nav>
+  </section>
+
+  <!-- ===== Telas de apoio (abertas pelos botões da tela inicial) ===== -->
+  <section id="view-ajustes" hidden>
+    <div class="page">
+      <h2 class="ph">Mais ajustes deste trabalho</h2>
+      <p class="hint">Preencha só o que se aplica a este serviço. O preço na tela inicial se atualiza sozinho.</p>
+      <div class="card"><div class="body">
+        <div class="row">
+          <label class="f"><span>Terceiros ou subcontratados (R$)</span><input id="t-terceiros" class="num" inputmode="decimal" data-k="trabalho.terceiros" data-num></label>
+          <label class="f"><span>Outros custos (R$)</span><input id="t-outros" class="num" inputmode="decimal" data-k="trabalho.outros" data-num></label>
+          <label class="f"><span>Horas de viagem</span><input id="t-hviagem" class="num" inputmode="decimal" data-k="trabalho.horasViagem" data-num></label>
+          <label class="f"><span>Pedágio e estacionamento (R$)</span><input id="t-pedagio" class="num" inputmode="decimal" data-k="trabalho.pedagios" data-num></label>
+          <label class="f"><span>Comissão e taxas de cartão (%)</span><input id="t-comissao" class="num" inputmode="decimal" data-k="trabalho.comissaoPct" data-num></label>
+          <label class="f" data-show="presumido real simples_hibrido"><span>Compras com CBS/IBS destacado (%)</span><input id="t-credito" class="num" inputmode="decimal" data-k="trabalho.comprasComCreditoPct" data-num></label>
+          <label class="f"><span>Ano do cálculo</span><select id="empresa-ano" data-k="empresa.ano" data-num></select></label>
+        </div>
+      </div></div>
+      <div id="nbs-box"></div>
+      <button type="button" class="primary voltar">Voltar ao orçamento</button>
+    </div>
+  </section>
+
+  <section id="view-calculo" hidden>
+    <div class="page">
+      <h2 class="ph">Como o preço é formado</h2>
+      <div class="card" id="calc-corpo"></div>
+      <button type="button" class="primary voltar">Voltar ao orçamento</button>
+    </div>
+  </section>
+
+  <section id="view-anos" hidden>
+    <div class="page">
+      <h2 class="ph">Preço em outros anos</h2>
+      <div class="card" id="anos-corpo"></div>
+      <button type="button" class="primary voltar">Voltar ao orçamento</button>
+    </div>
+  </section>
+
+  <section id="view-prazo" hidden>
+    <div class="page">
+      <h2 class="ph">Preço a prazo</h2>
+      <div class="card" id="prazo-corpo"></div>
+      <button type="button" class="primary voltar">Voltar ao orçamento</button>
     </div>
   </section>
 
@@ -322,7 +377,7 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
 
   <p class="foot">Cálculo orientativo com as regras da LC 214/2025, LC 123/2006 e LC 224/2025 vigentes em dezembro de 2026 e alíquotas de referência estimadas (CBS 8,8% e IBS 17,7% a partir de 2033). Confirme com seu contador antes de fechar preços. Os dados ficam só neste aparelho. <a href="termos.html">Termos de uso</a> · <a href="privacidade.html">Privacidade</a></p>
 </div>
-<div class="mobilebar" id="mobilebar"><span>Cobre</span><b id="mb-total">–</b><button type="button" id="mb-ver">Ver detalhes</button></div>
+<div class="mobilebar" id="mobilebar"><span>Cobre</span><b id="mb-total">–</b><button type="button" id="mb-ver">Ver resumo</button></div>
 <dialog class="instalar" id="dlg-instalar" aria-labelledby="dlg-instalar-titulo">
   <div class="in">
     <div class="topo"><img src="icon-192.png" alt=""><div><h2 id="dlg-instalar-titulo">Instalar o Precificador</h2><p class="hint" id="dlg-instalar-onde"></p></div></div>

@@ -35,7 +35,7 @@
   };
 
   const clone = o => JSON.parse(JSON.stringify(o));
-  let S = clone(EXEMPLO), DB = null, detalhesAbertos = false;
+  let S = clone(EXEMPLO), DB = null;
   // Junta o que estava salvo com os valores padrão, campo a campo, para versões novas não perderem campos.
   const mesclar = (base, salvo) => {
     if (!salvo || typeof salvo !== 'object' || Array.isArray(salvo)) return salvo === undefined ? base : salvo;
@@ -56,17 +56,22 @@
   const set = (p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.reduce((o, k) => o[k], S)[last] = v; };
 
   // ---------- telas ----------
+  // Tela inicial (orçamento) + páginas de apoio, escolhidas pelo # do endereço.
+  const VISTAS = { '#empresa': 'empresa', '#ajustes': 'ajustes', '#calculo': 'calculo', '#anos': 'anos', '#prazo': 'prazo' };
   function mostrar() {
-    const emp = location.hash === '#empresa';
-    $('#view-empresa').hidden = !emp; $('#view-orcamento').hidden = emp; $('#mobilebar').hidden = emp;
-    $('#go-empresa').hidden = emp; $('#go-orcamento').hidden = !emp;
+    const v = VISTAS[location.hash] || 'orcamento';
+    ['orcamento', 'empresa', 'ajustes', 'calculo', 'anos', 'prazo'].forEach(n => { $('#view-' + n).hidden = n !== v; });
+    $('#mobilebar').hidden = v !== 'orcamento';
+    $('#go-orcamento').hidden = v === 'orcamento';
     window.scrollTo(0, 0);
   }
   const ir = h => { if (location.hash !== h) location.hash = h; else mostrar(); };
+  const inicio = () => { history.replaceState(null, '', location.pathname + location.search); mostrar(); };
   window.addEventListener('hashchange', mostrar);
-  $('#go-empresa').onclick = () => ir('#empresa');
+  document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => ir(b.dataset.go); });
+  document.querySelectorAll('.voltar').forEach(b => { b.onclick = inicio; });
   $('#cfg-agora').onclick = () => ir('#empresa');
-  $('#go-orcamento').onclick = $('#cfg-pronto').onclick = () => { history.replaceState(null, '', location.pathname + location.search); mostrar(); };
+  $('#go-orcamento').onclick = $('#cfg-pronto').onclick = inicio;
 
   // ---------- campos ----------
   const anoSel = $('#empresa-ano');
@@ -167,20 +172,18 @@
       const x = DB.servicos.find(y => y.item === i);
       return `<button type="button" data-item="${i}" aria-pressed="${S.servico.item === i}" title="${esc(x.descricao)}">${esc(curto(x.descricao).split(/[,(]/)[0])}</button>`;
     }).join('') : '';
-    if (!s) { $('#svc-now').innerHTML = DB ? '<span class="hint">Escolha o serviço que vai orçar.</span>' : '<span class="hint">Carregando serviços…</span>'; $('#perguntas').innerHTML = ''; return; }
+    if (!s) { $('#svc-now').innerHTML = DB ? '<span class="hint">Escolha o serviço que vai orçar.</span>' : '<span class="hint">Carregando serviços…</span>'; $('#perguntas').innerHTML = ''; $('#nbs-box').innerHTML = ''; return; }
     if (S.servico.nbs >= s.nbs.length) S.servico.nbs = 0;
     const nb = s.nbs[S.servico.nbs];
     S.servico.cclass = decidirClasse(nb);
-    const R = DB.reducoes[S.servico.cclass] || DB.reducoes['000001'];
-    const temRed = R.reducaoIBS || R.reducaoCBS;
-    $('#svc-now').innerHTML = `<span class="code">${s.item}</span><b>${esc(curto(s.descricao))}</b>
-      <span class="chip ${temRed ? 'good' : ''}">${temRed ? 'CBS/IBS −' + (R.reducaoIBS === R.reducaoCBS ? R.reducaoIBS + '%' : R.reducaoIBS + '/' + R.reducaoCBS + '%') : 'CBS/IBS cheia'}</span>
-      ${R.regimeEspecifico ? '<span class="chip warn">regime específico</span>' : ''}`;
+    $('#svc-now').innerHTML = `<span class="code">${s.item}</span><b>${esc(curto(s.descricao))}</b>`;
     const perguntas = nb.cClassTrib.filter(c => c !== '000001' && DB.reducoes[c].pergunta);
 
+    // O tipo de serviço (NBS) é detalhe fiscal: fica na página "Mais ajustes".
+    $('#nbs-box').innerHTML = s.nbs.length > 1 ? `<div class="card"><div class="body"><label class="f"><span>Tipo de serviço (NBS)</span>
+        <select id="sel-nbs">${s.nbs.map((n, i) => `<option value="${i}" ${i === S.servico.nbs ? 'selected' : ''}>${esc((n.nbs || 's/ código') + ' · ' + n.descricao)}</option>`).join('')}</select></label>
+        <p class="hint">Só mude se o tipo já escolhido não for o do seu serviço.</p></div></div>` : '';
     $('#perguntas').innerHTML = `
-      ${s.nbs.length > 1 ? `<details class="more"><summary>Tipo de serviço (NBS ${esc(nb.nbs || 's/ código')})</summary>
-        <select id="sel-nbs" aria-label="Tipo de serviço (NBS)">${s.nbs.map((n, i) => `<option value="${i}" ${i === S.servico.nbs ? 'selected' : ''}>${esc((n.nbs || 's/ código') + ' · ' + n.descricao)}</option>`).join('')}</select></details>` : ''}
       ${perguntas.map(c => { const v = S.servico.respostas[c]; const id = 'q-' + c; return `<div class="q" role="group" aria-labelledby="${id}"><span id="${id}">${esc(DB.reducoes[c].pergunta)}</span>
         <div class="opts"><button type="button" data-q="${c}" data-v="1" aria-pressed="${v === true}">Sim</button><button type="button" data-q="${c}" data-v="0" aria-pressed="${v === false}">Não</button></div></div>`; }).join('')}`;
     const sel = $('#sel-nbs'); if (sel) sel.onchange = e => { S.servico.nbs = +e.target.value; S.servico.respostas = {}; renderServico(); update(); };
@@ -221,10 +224,13 @@
     $('#linha-inss').hidden = !(ch.inssProLabore > 0);
     $('#out-inss').textContent = brl(ch.inssProLabore);
 
-    const box = $('#preco');
+    const box = $('#preco'), corpo = $('#calc-corpo'), anosBox = $('#anos-corpo'), prazoBox = $('#prazo-corpo');
     $('#mb-total').textContent = r.erro ? '–' : brl(r.nota);
     anunciar(r.erro ? r.erro : 'Cobre ' + brl(r.nota));
-    if (r.erro) { box.innerHTML = `<div class="price-head"><span class="eyebrow">Não deu para calcular</span><p class="alert">${esc(r.erro)}</p></div>`; ultimo = null; return; }
+    if (r.erro) {
+      const msg = `<div class="price-head"><span class="eyebrow">Não deu para calcular</span><p class="alert">${esc(r.erro)}</p></div>`;
+      box.innerHTML = corpo.innerHTML = anosBox.innerHTML = prazoBox.innerHTML = msg; ultimo = null; return;
+    }
     ultimo = r;
     const s = servicoAtual();
     const tributos = r.tribDentro + r.ISS + r.ir + r.CBS + r.IBS;
@@ -250,68 +256,73 @@
 
     const par = C.parcelas(r.nota, S.trabalho.parcelas, S.trabalho.jurosPct);
     const alertas = [...r.avisos];
-    if (S.exemplo) { /* banner já avisa */ }
-    if (ch.horas <= 0) alertas.push('Informe as horas disponíveis em "Empresa e custos" para calcular o custo da hora.');
+    if (ch.horas <= 0) alertas.push('Informe as horas disponíveis em "Minha empresa e custos" para calcular o custo da hora.');
     if (red.info && red.info.regimeEspecifico) alertas.push('Serviço com regime específico de CBS/IBS. Confirme o cálculo com seu contador.');
     if (red.info && (red.ibs || red.cbs) && (r.regime === 'simples' || r.regime === 'mei')) alertas.push('A redução de CBS/IBS deste serviço só vale para quem recolhe CBS/IBS por fora. No DAS a alíquota do Simples não muda.');
     if (!s && DB) alertas.push('Escolha o serviço para aplicar a redução de CBS/IBS correta.');
+    const temRed = red.info && (red.info.reducaoIBS || red.info.reducaoCBS);
 
+    // ----- Tela inicial: só o preço, o essencial e os botões de ação -----
     box.innerHTML = `
       <div class="price-head">
-        <span class="eyebrow">${NOMES[r.regime]} · ${r.ano}</span>
+        <span class="eyebrow">Preço sugerido</span>
         <span>Cobre</span>
         <span class="big">${brl(r.nota)}</span>
         <span class="hint">${r.CBS + r.IBS > 0 ? `Serviço ${brl(r.preco)} + CBS/IBS ${brl(r.CBS + r.IBS)} na nota` : 'Valor total da nota fiscal'}</span>
+        <span class="hint ctx">${NOMES[r.regime]} · ${r.ano}</span>
       </div>
       <div class="kpis">
-        <div>Lucro<b>${brl(r.lucro)}</b><span>${pct(r.margemLiquida)} do preço</span></div>
+        <div>Seu lucro<b>${brl(r.lucro)}</b><span>${pct(r.margemLiquida)} do preço</span></div>
         <div>Custos<b>${brl(r.custo)}</b><span>${brl(r.custoHora.valor)}/h</span></div>
-        <div>Tributos<b>${brl(tributos)}</b><span>${pct(tributos / (r.nota || 1))} da nota</span></div>
-      </div>
-      <div style="padding:0 16px 14px;display:grid;gap:6px">
-        <div class="bar" role="img" aria-label="Composição do valor da nota">${partes.map(p => `<i style="width:${(p[1] / tot * 100).toFixed(2)}%;background:${p[2]}"></i>`).join('')}</div>
-        <div class="legend">${partes.map(p => `<span style="--dot:${p[2]}">${p[0]} ${pct(p[1] / tot)}</span>`).join('')}</div>
+        <div>Impostos<b>${brl(tributos)}</b><span>${pct(tributos / (r.nota || 1))} da nota</span></div>
       </div>
       ${alertas.length ? `<div style="padding:0 16px 14px;display:grid;gap:6px">${alertas.map(a => `<p class="alert">${esc(a)}</p>`).join('')}</div>` : ''}
-      <div class="actions"><button type="button" class="primary" id="copiar">Copiar orçamento</button>${navigator.share ? '<button type="button" id="compartilhar">Enviar (WhatsApp, e-mail…)</button>' : ''}</div>
-      <details class="det" id="detalhes" ${detalhesAbertos ? 'open' : ''}>
-        <summary>Ver cálculo completo</summary>
-        <div class="sec"><span class="eyebrow">Composição do preço</span>
-          <div class="lines">
-            <div><span>Mão de obra (${C.num(S.trabalho.horas).toLocaleString('pt-BR')} h × ${brl(r.custoHora.valor)})</span><span>${brl(r.maoDeObra)}</span></div>
-            ${r.compras ? `<div><span>Material e terceiros</span><span>${brl(r.compras)}</span></div>` : ''}
-            ${r.credito ? `<div class="sub"><span>(−) crédito de CBS/IBS nas compras</span><span>−${brl(r.credito)}</span></div>` : ''}
-            ${r.deslocamento ? `<div><span>Deslocamento</span><span>${brl(r.deslocamento)}</span></div>` : ''}
-            ${r.outros ? `<div><span>Outros custos</span><span>${brl(r.outros)}</span></div>` : ''}
-            <div class="tot"><span>Custo do serviço</span><span>${brl(r.custo)}</span></div>
-            ${r.tribDentro ? `<div><span>${r.simples ? `DAS (${pct(r.tDentro)}, Anexo ${r.simples.anexo}, faixa ${r.simples.faixa})` : `Tributos sobre a receita (${pct(r.tDentro)})`}</span><span>${brl(r.tribDentro)}</span></div>` : ''}
-            ${r.ISS ? `<div><span>ISS (${pct(r.issAliq)})</span><span>${brl(r.ISS)}</span></div>` : ''}
-            ${r.despVar ? `<div><span>Comissões e taxas</span><span>${brl(r.despVar)}</span></div>` : ''}
-            ${r.ir ? `<div><span>IRPJ e CSLL sobre o lucro</span><span>${brl(r.ir)}</span></div>` : ''}
-            <div class="tot"><span>Lucro</span><span>${brl(r.lucro)}</span></div>
-            <div class="tot"><span>Preço do serviço</span><span>${brl(r.preco)}</span></div>
-            ${r.CBS ? `<div><span>CBS (${pct(r.cbsAliq)})</span><span>${brl(r.CBS)}</span></div>` : ''}
-            ${r.IBS ? `<div><span>IBS (${pct(r.ibsAliq)})</span><span>${brl(r.IBS)}</span></div>` : ''}
-            <div class="tot"><span>Valor da nota</span><span>${brl(r.nota)}</span></div>
-            ${r.teste ? `<div class="sub"><span>Teste de 2026 destacado na nota, sem cobrança: CBS ${brl(r.teste.cbs)} · IBS ${brl(r.teste.ibs)}</span><span></span></div>` : ''}
-          </div>
-          ${s ? `<p class="hint">${s.item} · NBS ${esc(s.nbs[S.servico.nbs].nbs || 's/ código')} · cClassTrib ${S.servico.cclass}${red.info && red.info.artigoLC214 ? ' · LC 214/2025, ' + esc(red.info.artigoLC214) : ''}</p>` : ''}
-        </div>
-        ${r.ano >= 2027 && r.regime !== 'mei' ? `<div class="sec"><span class="eyebrow">Se o cliente for empresa</span>
-          <div class="lines"><div><span>Crédito de CBS/IBS que ele aproveita</span><span>${brl(r.creditoCliente)}</span></div>
-          <div class="tot"><span>Custo real para ele</span><span>${brl(r.custoClienteEmpresa)}</span></div></div></div>` : ''}
-        ${cmp}
-        <div class="sec"><span class="eyebrow">O mesmo serviço em cada ano</span>
-          <div class="years">${porAno.map(x => `<button type="button" class="yr" data-ano="${x.a}" aria-pressed="${x.a === +e.ano}"><span>${x.a}</span><span class="track"><i style="width:${((x.r.nota || 0) / maxNota * 100).toFixed(1)}%"></i></span><span class="v">${x.r.erro ? '–' : brl(x.r.nota)}</span></button>`).join('')}</div>
-          <p class="hint">Valor da nota por ano, com os mesmos custos e margem. Toque num ano para usá-lo.</p></div>
-        <div class="sec"><span class="eyebrow">Preço a prazo</span>
-          <div class="row"><label class="f"><span>Parcelas</span><input id="t-parcelas" class="num" inputmode="numeric" value="${esc(fmtIn(S.trabalho.parcelas))}"></label>
-          <label class="f"><span>Juros ao mês (%)</span><input id="t-juros" class="num" inputmode="decimal" value="${esc(fmtIn(S.trabalho.jurosPct))}"></label></div>
-          <div class="lines"><div><span>${par.n}× de</span><span>${brl(par.parcela)}</span></div><div class="sub"><span>Total a prazo</span><span>${brl(par.total)}</span></div></div></div>
-      </details>`;
+      <div class="actions"><button type="button" class="primary" id="copiar">Copiar orçamento</button>${navigator.share ? '<button type="button" id="compartilhar">Enviar (WhatsApp, e-mail…)</button>' : ''}</div>`;
 
-    $('#detalhes').addEventListener('toggle', ev => { detalhesAbertos = ev.target.open; });
-    box.querySelectorAll('.yr').forEach(b => b.onclick = () => { S.empresa.ano = +b.dataset.ano; anoSel.value = b.dataset.ano; update(); });
+    // ----- Página "Como o preço é formado" -----
+    corpo.innerHTML = `
+      <div class="sec"><span class="eyebrow">Para onde vai o dinheiro</span>
+        <div class="bar" role="img" aria-label="Composição do valor da nota">${partes.map(p => `<i style="width:${(p[1] / tot * 100).toFixed(2)}%;background:${p[2]}"></i>`).join('')}</div>
+        <div class="legend">${partes.map(p => `<span style="--dot:${p[2]}">${p[0]} ${pct(p[1] / tot)}</span>`).join('')}</div></div>
+      <div class="sec"><span class="eyebrow">Composição do preço</span>
+        <div class="lines">
+          <div><span>Mão de obra (${C.num(S.trabalho.horas).toLocaleString('pt-BR')} h × ${brl(r.custoHora.valor)})</span><span>${brl(r.maoDeObra)}</span></div>
+          ${r.compras ? `<div><span>Material e terceiros</span><span>${brl(r.compras)}</span></div>` : ''}
+          ${r.credito ? `<div class="sub"><span>(−) crédito de CBS/IBS nas compras</span><span>−${brl(r.credito)}</span></div>` : ''}
+          ${r.deslocamento ? `<div><span>Deslocamento</span><span>${brl(r.deslocamento)}</span></div>` : ''}
+          ${r.outros ? `<div><span>Outros custos</span><span>${brl(r.outros)}</span></div>` : ''}
+          <div class="tot"><span>Custo do serviço</span><span>${brl(r.custo)}</span></div>
+          ${r.tribDentro ? `<div><span>${r.simples ? `DAS (${pct(r.tDentro)}, Anexo ${r.simples.anexo}, faixa ${r.simples.faixa})` : `Tributos sobre a receita (${pct(r.tDentro)})`}</span><span>${brl(r.tribDentro)}</span></div>` : ''}
+          ${r.ISS ? `<div><span>ISS (${pct(r.issAliq)})</span><span>${brl(r.ISS)}</span></div>` : ''}
+          ${r.despVar ? `<div><span>Comissões e taxas</span><span>${brl(r.despVar)}</span></div>` : ''}
+          ${r.ir ? `<div><span>IRPJ e CSLL sobre o lucro</span><span>${brl(r.ir)}</span></div>` : ''}
+          <div class="tot"><span>Lucro</span><span>${brl(r.lucro)}</span></div>
+          <div class="tot"><span>Preço do serviço</span><span>${brl(r.preco)}</span></div>
+          ${r.CBS ? `<div><span>CBS (${pct(r.cbsAliq)})</span><span>${brl(r.CBS)}</span></div>` : ''}
+          ${r.IBS ? `<div><span>IBS (${pct(r.ibsAliq)})</span><span>${brl(r.IBS)}</span></div>` : ''}
+          <div class="tot"><span>Valor da nota</span><span>${brl(r.nota)}</span></div>
+          ${r.teste ? `<div class="sub"><span>Teste de 2026 destacado na nota, sem cobrança: CBS ${brl(r.teste.cbs)} · IBS ${brl(r.teste.ibs)}</span><span></span></div>` : ''}
+        </div>
+        ${s ? `<p class="hint">${s.item} · NBS ${esc(s.nbs[S.servico.nbs].nbs || 's/ código')} · cClassTrib ${S.servico.cclass}${red.info && red.info.artigoLC214 ? ' · LC 214/2025, ' + esc(red.info.artigoLC214) : ''}</p>` : ''}
+        ${s ? `<p><span class="chip ${temRed ? 'good' : ''}">${temRed ? 'CBS/IBS −' + (red.ibs === red.cbs ? red.ibs + '%' : red.ibs + '/' + red.cbs + '%') : 'CBS/IBS cheia'}</span>${red.info && red.info.regimeEspecifico ? ' <span class="chip warn">regime específico</span>' : ''}</p>` : ''}
+      </div>
+      ${r.ano >= 2027 && r.regime !== 'mei' ? `<div class="sec"><span class="eyebrow">Se o cliente for empresa</span>
+        <div class="lines"><div><span>Crédito de CBS/IBS que ele aproveita</span><span>${brl(r.creditoCliente)}</span></div>
+        <div class="tot"><span>Custo real para ele</span><span>${brl(r.custoClienteEmpresa)}</span></div></div></div>` : ''}
+      ${cmp}`;
+
+    // ----- Página "Preço em outros anos" -----
+    anosBox.innerHTML = `<div class="sec"><span class="eyebrow">O mesmo serviço em cada ano</span>
+      <div class="years">${porAno.map(x => `<button type="button" class="yr" data-ano="${x.a}" aria-pressed="${x.a === +e.ano}"><span>${x.a}</span><span class="track"><i style="width:${((x.r.nota || 0) / maxNota * 100).toFixed(1)}%"></i></span><span class="v">${x.r.erro ? '–' : brl(x.r.nota)}</span></button>`).join('')}</div>
+      <p class="hint">Valor da nota por ano, com os mesmos custos e margem. Toque num ano para usá-lo no orçamento.</p></div>`;
+
+    // ----- Página "Preço a prazo" -----
+    prazoBox.innerHTML = `<div class="sec"><span class="eyebrow">Preço a prazo</span>
+      <div class="row"><label class="f"><span>Parcelas</span><input id="t-parcelas" class="num" inputmode="numeric" value="${esc(fmtIn(S.trabalho.parcelas))}"></label>
+      <label class="f"><span>Juros ao mês (%)</span><input id="t-juros" class="num" inputmode="decimal" value="${esc(fmtIn(S.trabalho.jurosPct))}"></label></div>
+      <div class="lines"><div><span>${par.n}× de</span><span>${brl(par.parcela)}</span></div><div class="sub"><span>Total a prazo</span><span>${brl(par.total)}</span></div></div></div>`;
+
+    anosBox.querySelectorAll('.yr').forEach(b => b.onclick = () => { S.empresa.ano = +b.dataset.ano; anoSel.value = b.dataset.ano; update(); });
     const keep = (id, k) => { const el = $(id); el.oninput = () => { S.trabalho[k] = el.value; const pos = el.selectionStart; update(); const n2 = $(id); n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (er) { /* ok */ } }; };
     keep('#t-parcelas', 'parcelas'); keep('#t-juros', 'jurosPct');
     $('#copiar').onclick = () => copiar(textoOrcamento(r, s, par));

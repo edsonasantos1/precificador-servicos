@@ -36,8 +36,21 @@
 
   const clone = o => JSON.parse(JSON.stringify(o));
   let S = clone(EXEMPLO), DB = null, detalhesAbertos = false;
-  try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(clone(EXEMPLO), JSON.parse(raw)); } catch (e) { /* sem armazenamento */ }
-  if (!Array.isArray(S.recentes)) S.recentes = [];
+  // Junta o que estava salvo com os valores padrão, campo a campo, para versões novas não perderem campos.
+  const mesclar = (base, salvo) => {
+    if (!salvo || typeof salvo !== 'object' || Array.isArray(salvo)) return salvo === undefined ? base : salvo;
+    const out = Object.assign({}, base);
+    for (const k of Object.keys(salvo)) out[k] = (base && typeof base[k] === 'object' && base[k] && !Array.isArray(base[k])) ? mesclar(base[k], salvo[k]) : salvo[k];
+    return out;
+  };
+  const carregar = obj => {
+    const x = mesclar(clone(EXEMPLO), obj);
+    if (!Array.isArray(x.recentes)) x.recentes = [];
+    if (!Array.isArray(x.custos.fixos)) x.custos.fixos = [];
+    if (!x.servico || typeof x.servico.respostas !== 'object') x.servico = clone(VAZIO.servico);
+    return x;
+  };
+  try { const raw = localStorage.getItem(KEY); if (raw) S = carregar(JSON.parse(raw)); } catch (e) { /* sem armazenamento */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignora */ } };
   const get = p => p.split('.').reduce((o, k) => o?.[k], S);
   const set = (p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.reduce((o, k) => o[k], S)[last] = v; };
@@ -116,6 +129,17 @@
       : '<p class="hint" style="padding:10px">Nenhum serviço encontrado. Tente outra palavra ou o código.</p>';
     lista.hidden = false;
   });
+  busca.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') { busca.value = ''; lista.hidden = true; }
+    else if (ev.key === 'Enter') { const b = lista.querySelector('button[data-item]'); if (!lista.hidden && b) { ev.preventDefault(); escolher(b.dataset.item); } }
+    else if (ev.key === 'ArrowDown') { const b = lista.querySelector('button[data-item]'); if (!lista.hidden && b) { ev.preventDefault(); b.focus(); } }
+  });
+  lista.addEventListener('keydown', ev => {
+    const b = ev.target.closest('button[data-item]'); if (!b) return;
+    if (ev.key === 'ArrowDown' && b.nextElementSibling) { ev.preventDefault(); b.nextElementSibling.focus(); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); (b.previousElementSibling || busca).focus(); }
+    else if (ev.key === 'Escape') { lista.hidden = true; busca.focus(); }
+  });
   function escolher(item) {
     if (S.servico.item !== item) S.servico = { item, nbs: 0, cclass: null, respostas: {} };
     S.recentes = [item, ...S.recentes.filter(x => x !== item)].slice(0, 6);
@@ -153,14 +177,17 @@
       <span class="chip ${temRed ? 'good' : ''}">${temRed ? 'CBS/IBS −' + (R.reducaoIBS === R.reducaoCBS ? R.reducaoIBS + '%' : R.reducaoIBS + '/' + R.reducaoCBS + '%') : 'CBS/IBS cheia'}</span>
       ${R.regimeEspecifico ? '<span class="chip warn">regime específico</span>' : ''}`;
     const perguntas = nb.cClassTrib.filter(c => c !== '000001' && DB.reducoes[c].pergunta);
-    const pend = perguntas.filter(c => S.servico.respostas[c] === undefined);
+
     $('#perguntas').innerHTML = `
       ${s.nbs.length > 1 ? `<details class="more"><summary>Tipo de serviço (NBS ${esc(nb.nbs || 's/ código')})</summary>
         <select id="sel-nbs" aria-label="Tipo de serviço (NBS)">${s.nbs.map((n, i) => `<option value="${i}" ${i === S.servico.nbs ? 'selected' : ''}>${esc((n.nbs || 's/ código') + ' · ' + n.descricao)}</option>`).join('')}</select></details>` : ''}
-      ${pend.map(c => `<div class="q"><span>${esc(DB.reducoes[c].pergunta)}</span>
-        <div class="opts"><button type="button" data-q="${c}" data-v="1">Sim</button><button type="button" data-q="${c}" data-v="0">Não</button></div></div>`).join('')}`;
+      ${perguntas.map(c => { const v = S.servico.respostas[c]; const id = 'q-' + c; return `<div class="q" role="group" aria-labelledby="${id}"><span id="${id}">${esc(DB.reducoes[c].pergunta)}</span>
+        <div class="opts"><button type="button" data-q="${c}" data-v="1" aria-pressed="${v === true}">Sim</button><button type="button" data-q="${c}" data-v="0" aria-pressed="${v === false}">Não</button></div></div>`; }).join('')}`;
     const sel = $('#sel-nbs'); if (sel) sel.onchange = e => { S.servico.nbs = +e.target.value; S.servico.respostas = {}; renderServico(); update(); };
-    $('#perguntas').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { S.servico.respostas[b.dataset.q] = b.dataset.v === '1'; renderServico(); update(); });
+    $('#perguntas').querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+      S.servico.respostas[b.dataset.q] = b.dataset.v === '1'; renderServico(); update();
+      const de = $(`#perguntas [data-q="${b.dataset.q}"][data-v="${b.dataset.v}"]`); if (de) de.focus();
+    });
   }
 
   // ---------- cálculo e resultado ----------
@@ -172,8 +199,8 @@
   const NOMES = { mei: 'MEI', simples: 'Simples Nacional', simples_hibrido: 'Simples com CBS/IBS por fora', presumido: 'Lucro Presumido', real: 'Lucro Real' };
   const HINTS = {
     mei: 'O DAS-MEI é um valor fixo por mês e entra como custo fixo. O MEI não pode optar por CBS/IBS por fora.',
-    simples: 'Tudo é pago no DAS. A partir de 2027, o cliente empresa só aproveita como crédito a parte de CBS/IBS que está dentro do DAS.',
-    simples_hibrido: 'O DAS fica sem a parte de CBS/IBS, que é cobrada por fora com crédito integral para o cliente empresa. Opção em setembro (vale em janeiro) ou março (vale em julho), a partir de 2027.',
+    simples: 'Tudo é pago no DAS. A partir de 2027, o cliente empresa só aproveita como crédito a parte de CBS/IBS que está dentro do DAS. O ISS do município só entra à parte se o faturamento passar de R$ 3,6 milhões.',
+    simples_hibrido: 'O DAS fica sem a parte de CBS/IBS, que é cobrada por fora com crédito integral para o cliente empresa. Opção em setembro (vale em janeiro) ou março (vale em julho), a partir de 2027. O ISS do município só entra à parte se o faturamento passar de R$ 3,6 milhões.',
     presumido: 'IRPJ e CSLL sobre 32% da receita, ISS do município e, a partir de 2027, CBS/IBS por fora da nota.',
     real: 'IRPJ e CSLL sobre o lucro. A margem pedida já é a margem depois desses tributos.'
   };
@@ -190,9 +217,13 @@
     const r = calc({ ano: +e.ano });
     const ch = C.custoHora(S);
     $('#out-custohora').textContent = ch.horas > 0 ? `${brl(ch.valor)} · ${ch.horas.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h/mês` : 'Informe as horas';
+    $('#out-mensal').textContent = brl(ch.mensal);
+    $('#linha-inss').hidden = !(ch.inssProLabore > 0);
+    $('#out-inss').textContent = brl(ch.inssProLabore);
 
     const box = $('#preco');
     $('#mb-total').textContent = r.erro ? '–' : brl(r.nota);
+    anunciar(r.erro ? r.erro : 'Cobre ' + brl(r.nota));
     if (r.erro) { box.innerHTML = `<div class="price-head"><span class="eyebrow">Não deu para calcular</span><p class="alert">${esc(r.erro)}</p></div>`; ultimo = null; return; }
     ultimo = r;
     const s = servicoAtual();
@@ -242,7 +273,7 @@
         <div class="legend">${partes.map(p => `<span style="--dot:${p[2]}">${p[0]} ${pct(p[1] / tot)}</span>`).join('')}</div>
       </div>
       ${alertas.length ? `<div style="padding:0 16px 14px;display:grid;gap:6px">${alertas.map(a => `<p class="alert">${esc(a)}</p>`).join('')}</div>` : ''}
-      <div class="actions"><button type="button" class="primary" id="copiar">Copiar orçamento</button></div>
+      <div class="actions"><button type="button" class="primary" id="copiar">Copiar orçamento</button>${navigator.share ? '<button type="button" id="compartilhar">Enviar (WhatsApp, e-mail…)</button>' : ''}</div>
       <details class="det" id="detalhes" ${detalhesAbertos ? 'open' : ''}>
         <summary>Ver cálculo completo</summary>
         <div class="sec"><span class="eyebrow">Composição do preço</span>
@@ -283,16 +314,28 @@
     box.querySelectorAll('.yr').forEach(b => b.onclick = () => { S.empresa.ano = +b.dataset.ano; anoSel.value = b.dataset.ano; update(); });
     const keep = (id, k) => { const el = $(id); el.oninput = () => { S.trabalho[k] = el.value; const pos = el.selectionStart; update(); const n2 = $(id); n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (er) { /* ok */ } }; };
     keep('#t-parcelas', 'parcelas'); keep('#t-juros', 'jurosPct');
-    $('#copiar').onclick = () => copiar(r, s, par);
+    $('#copiar').onclick = () => copiar(textoOrcamento(r, s, par));
+    const sh = $('#compartilhar');
+    if (sh) sh.onclick = () => navigator.share({ title: 'Orçamento', text: textoOrcamento(r, s, par) }).catch(() => { /* cancelado */ });
   }
 
-  function copiar(r, s, par) {
-    const linhas = [
+  // Leitores de tela: anuncia só o valor, com atraso, em vez de reler o painel inteiro a cada tecla.
+  function anunciar(msg) { clearTimeout(anunciar.h); anunciar.h = setTimeout(() => { const el = $('#sr-status'); if (el.textContent !== msg) el.textContent = msg; }, 900); }
+
+  function textoOrcamento(r, s, par) {
+    const hoje = new Date();
+    const validade = new Date(hoje.getTime() + 15 * 864e5).toLocaleDateString('pt-BR');
+    return [
       'Orçamento' + (s ? ': ' + curto(s.descricao) : ''),
+      'Data: ' + hoje.toLocaleDateString('pt-BR'),
       'Valor: ' + brl(r.nota),
       r.CBS + r.IBS > 0 ? `(serviço ${brl(r.preco)} + CBS ${brl(r.CBS)} + IBS ${brl(r.IBS)})` : null,
-      par.n > 1 ? `Ou ${par.n}x de ${brl(par.parcela)}` : null
+      par.n > 1 ? `Ou ${par.n}x de ${brl(par.parcela)}` : null,
+      'Válido até ' + validade + '.'
     ].filter(Boolean).join('\n');
+  }
+
+  function copiar(linhas) {
     const ok = () => toast('Orçamento copiado');
     try { navigator.clipboard.writeText(linhas).then(ok, () => fallback(linhas)); } catch (e) { fallback(linhas); }
   }
@@ -301,11 +344,49 @@
     document.body.appendChild(t); t.select();
     let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* ignora */ }
     document.body.removeChild(t);
-    toast(ok ? 'Orçamento copiado' : 'Não foi possível copiar. Anote o valor: ' + txt.split('\n')[1]);
+    toast(ok ? 'Orçamento copiado' : 'Não foi possível copiar. Anote o valor: ' + (txt.split('\n').find(l => l.startsWith('Valor')) || ''));
   }
-  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 2500); }
+  function toast(msg, acao) {
+    const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h);
+    if (acao) { const b = document.createElement('button'); b.type = 'button'; b.textContent = acao.texto; b.onclick = acao.fn; t.append(' ', b); return; }
+    toast.h = setTimeout(() => { t.hidden = true; }, 2500);
+  }
+
+  // ---------- aviso legal (uma vez) ----------
+  const aviso = $('#aviso-legal');
+  const KEY_AVISO = 'precificador.avisoAceito';
+  let aceito = null; try { aceito = localStorage.getItem(KEY_AVISO); } catch (e) { /* sem armazenamento */ }
+  aviso.hidden = !!aceito;
+  $('#aviso-ok').onclick = () => { try { localStorage.setItem(KEY_AVISO, new Date().toISOString()); } catch (e) { /* ignora */ } aviso.hidden = true; };
+
+  // ---------- cópia de segurança ----------
+  $('#btn-exportar').onclick = () => {
+    const blob = new Blob([JSON.stringify(Object.assign({ app: 'precificador', exportadoEm: new Date().toISOString() }, S), null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'precificador-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast('Cópia de segurança salva');
+  };
+  $('#btn-importar').onclick = () => $('#arq-importar').click();
+  $('#arq-importar').onchange = ev => {
+    const f = ev.target.files && ev.target.files[0]; if (!f) return;
+    f.text().then(txt => {
+      const o = JSON.parse(txt);
+      if (!o || o.app !== 'precificador' || !o.empresa || !o.custos) throw new Error('arquivo');
+      delete o.app; delete o.exportadoEm;
+      S = carregar(o); S.exemplo = false; fillForm(); renderServico(); update(); toast('Dados restaurados');
+    }).catch(() => toast('Este arquivo não é uma cópia do Precificador.')).finally(() => { ev.target.value = ''; });
+  };
 
   $('#mb-ver').onclick = () => $('#preco').scrollIntoView({ behavior: 'smooth', block: 'start' });
   fillForm(); renderServico(); mostrar(); update();
-  if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* sem suporte */ } }
+  if ('serviceWorker' in navigator) {
+    try {
+      const tinhaVersao = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+      // Quando uma versão nova assume, oferece recarregar (não recarrega sozinho para não perder o que está sendo digitado).
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (tinhaVersao) toast('Nova versão do app disponível.', { texto: 'Atualizar', fn: () => location.reload() });
+      });
+    } catch (e) { /* sem suporte */ }
+  }
 })();

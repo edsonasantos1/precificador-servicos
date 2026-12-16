@@ -11,8 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* Layout: tela de orçamento (entradas do trabalho + preço lado a lado; empilha no celular) e tela de configuração da empresa. */
 :root {
@@ -136,6 +135,13 @@ details.det[open] > summary::after { content: "−" }
 .fixo { display: grid; grid-template-columns: minmax(0, 1fr) 120px 34px; gap: 8px }
 .fixo button { padding: 0; font-size: 1.1rem; color: var(--muted) }
 .total-line { display: flex; justify-content: space-between; font-size: .9rem; border-top: 1px dashed var(--line); padding-top: 8px }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0 }
+.toast button { margin-left: 8px; background: transparent; color: var(--bg); border-color: var(--bg); padding: 2px 10px }
+.legal { display: grid; gap: 8px; margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); font-size: .88rem }
+.legal p { margin: 0 }
+.legal button { justify-self: start }
+.foot a { color: inherit }
+.legal a { color: var(--accent) }
 .foot { margin-top: 20px; font-size: .8rem; color: var(--muted); max-width: 70ch }
 @media (prefers-reduced-motion: no-preference) { .bar i, .yr .track i { transition: width .25s ease } }
 </style>
@@ -151,6 +157,13 @@ details.det[open] > summary::after { content: "−" }
   </header>
 
   <!-- ===== Tela 1: orçamento rápido ===== -->
+  <section id="aviso-legal" class="legal" aria-labelledby="aviso-titulo" hidden>
+    <h2 id="aviso-titulo">Antes de usar</h2>
+    <p>O Precificador faz um <b>cálculo orientativo</b> de preço com base nas regras tributárias publicadas e em alíquotas de referência que ainda podem mudar. Ele não substitui a orientação do seu contador e não é consultoria tributária ou jurídica. Os dados ficam só neste aparelho.</p>
+    <p>Ao continuar, você concorda com os <a href="termos.html">Termos de uso</a> e a <a href="privacidade.html">Política de privacidade</a>.</p>
+    <button type="button" class="primary" id="aviso-ok">Entendi e concordo</button>
+  </section>
+
   <section id="view-orcamento">
     <p class="alert" id="aviso-exemplo" hidden style="margin-bottom:12px">Os dados da empresa são de exemplo. <button type="button" class="link" id="cfg-agora">Preencher os da minha empresa</button></p>
     <div class="quick">
@@ -189,7 +202,7 @@ details.det[open] > summary::after { content: "−" }
         </details>
       </div></div>
 
-      <aside class="card price" id="preco" aria-live="polite"></aside>
+      <aside class="card price" id="preco" aria-label="Preço calculado"></aside>
     </div>
   </section>
 
@@ -214,10 +227,10 @@ details.det[open] > summary::after { content: "−" }
           <label class="f" data-show="simples simples_hibrido"><span>Anexo do Simples</span>
             <select id="empresa-anexo" data-k="empresa.anexo"><option value="III">Anexo III</option><option value="IV">Anexo IV</option><option value="V">Anexo V</option></select></label>
           <label class="f" data-show="simples simples_hibrido"><span>Folha dos últimos 12 meses, com pró-labore (R$)</span><input id="empresa-folha12" class="num" inputmode="decimal" data-k="empresa.folha12" data-num></label>
-          <label class="f" data-show="presumido real"><span>ISS do município (%)</span><input id="empresa-iss" class="num" inputmode="decimal" data-k="empresa.issPct" data-num></label>
+          <label class="f" data-show="presumido real simples simples_hibrido"><span>ISS do município (%)</span><input id="empresa-iss" class="num" inputmode="decimal" data-k="empresa.issPct" data-num></label>
           <label class="f" data-show="mei"><span>DAS-MEI mensal (R$)</span><input id="empresa-dasmei" class="num" inputmode="decimal" data-k="empresa.dasMei" data-num></label>
         </div>
-        <label class="chk" data-show="presumido real"><input type="checkbox" id="empresa-lucroalto" data-k="empresa.lucroAlto"><span>O lucro passa de R$ 20 mil por mês (adicional de 10% do IRPJ)</span></label>
+        <label class="chk" data-show="presumido real"><input type="checkbox" id="empresa-lucroalto" data-k="empresa.lucroAlto"><span>O lucro passa de R$ 20 mil por mês (adicional de 10% do IRPJ). No Presumido, se o faturamento estiver preenchido, o app calcula o adicional sozinho.</span></label>
         <p class="hint" id="hint-regime"></p>
       </div></div>
 
@@ -230,6 +243,8 @@ details.det[open] > summary::after { content: "−" }
           <label class="f"><span>Salários da equipe (R$/mês)</span><input id="custos-salarios" class="num" inputmode="decimal" data-k="custos.salarios" data-num></label>
           <label class="f"><span>Encargos sobre salários (%)</span><input id="custos-encargos" class="num" inputmode="decimal" data-k="custos.encargosPct" data-num></label>
         </div>
+        <div class="total-line" id="linha-inss" hidden><span>INSS patronal de 20% sobre o pró-labore (calculado)</span><b id="out-inss">–</b></div>
+        <div class="total-line"><span>Custo fixo total do mês</span><b id="out-mensal">–</b></div>
       </div></div>
 
       <div class="card"><div class="body">
@@ -249,13 +264,23 @@ details.det[open] > summary::after { content: "−" }
         <button type="button" id="btn-exemplo">Usar dados de exemplo</button>
         <button type="button" id="btn-limpar">Apagar tudo e começar do zero</button>
       </div>
+      <div class="card"><div class="body">
+        <h2>Cópia de segurança</h2>
+        <p class="hint">Os dados ficam só neste aparelho. Salve uma cópia para trocar de celular ou não perder nada se limpar o navegador.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" id="btn-exportar">Salvar cópia (arquivo)</button>
+          <button type="button" id="btn-importar">Restaurar de um arquivo</button>
+          <input type="file" id="arq-importar" accept="application/json,.json" hidden>
+        </div>
+      </div></div>
     </div>
   </section>
 
-  <p class="foot">Cálculo orientativo com as regras da LC 214/2025 e LC 123/2006 vigentes em novembro de 2026 e alíquotas de referência estimadas (CBS 8,8% e IBS 17,7% a partir de 2033). Confirme com seu contador antes de fechar preços. Os dados ficam só neste aparelho.</p>
+  <p class="foot">Cálculo orientativo com as regras da LC 214/2025, LC 123/2006 e LC 224/2025 vigentes em dezembro de 2026 e alíquotas de referência estimadas (CBS 8,8% e IBS 17,7% a partir de 2033). Confirme com seu contador antes de fechar preços. Os dados ficam só neste aparelho. <a href="termos.html">Termos de uso</a> · <a href="privacidade.html">Privacidade</a></p>
 </div>
 <div class="mobilebar" id="mobilebar"><span>Cobre</span><b id="mb-total">–</b><button type="button" id="mb-ver">Ver detalhes</button></div>
 <div class="toast" id="toast" role="status" hidden></div>
+<div class="sr-only" id="sr-status" role="status" aria-live="polite"></div>
 
 <script src="calc.js"></script>
 <script src="app.js"></script>

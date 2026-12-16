@@ -26,5 +26,12 @@ Depois de aberto uma vez, o app funciona sem internet. Os dados ficam só no apa
 | servicos.json | 200 itens da LC 116 com NBS, cClassTrib e reduções |
 | sw.js | Funcionamento offline |
 | manifest.webmanifest, icon-*.png | Instalação no celular |
+| termos.html, privacidade.html | Termos de uso e política de privacidade (LGPD) |
+| fonts/ | Fontes servidas pelo próprio app (funcionam offline e sem chamar o Google) |
+| tests/calc.test.js | Testes automáticos do motor de cálculo |
 
 As alíquotas por ano e as tabelas do Simples ficam no topo de `calc.js` (`ANOS` e `SIMPLES`).
+
+## Testes
+
+Com o Node.js 18 ou mais novo instalado, rode `npm test` nesta pasta. Os testes conferem as tabelas do Simples, cada regime, a transição 2026–2033 e a lista de serviços. No GitHub, eles rodam sozinhos a cada envio (aba Actions). Mude `calc.js` só com os testes passando.

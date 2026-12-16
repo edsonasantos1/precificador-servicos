@@ -11,10 +11,43 @@
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const fmtIn = v => (v === '' || v == null) ? '' : String(v).replace('.', ',');
+  // Máscaras dos campos numéricos: vírgula decimal e ponto de milhar (1.234,56).
+  // data-mask: moeda (2 casas, completa no fim), dec (até 2 casas), pct (até 2 casas), int (sem casas).
+  const MASK = { moeda: 2, dec: 2, pct: 2, int: 0 };
+  const fmtMask = (v, m) => {
+    if (v === '' || v == null || !/\d/.test(String(v))) return '';
+    return C.num(v).toLocaleString('pt-BR', { minimumFractionDigits: m === 'moeda' ? 2 : 0, maximumFractionDigits: MASK[m] ?? 2 });
+  };
+  function aplicarMascara(el, ev) {
+    const dec = MASK[el.dataset.mask] ?? 2;
+    let v = el.value, pos = el.selectionStart ?? v.length;
+    if (ev && ev.data === '.' && pos > 0 && v[pos - 1] === '.') v = v.slice(0, pos - 1) + ',' + v.slice(pos); // ponto digitado = vírgula
+    const antes = v.slice(0, pos);
+    let dig = antes.replace(/\D/g, '').length;
+    const virgAntes = antes.includes(',');
+    const t = v.replace(/[^\d,]/g, ''), i = t.indexOf(',');
+    let ip = i < 0 ? t : t.slice(0, i), dp = i < 0 || dec === 0 ? null : t.slice(i + 1).replace(/,/g, '').slice(0, dec);
+    const semZeros = ip.replace(/^0+(?=\d)/, '');
+    if (!virgAntes) dig = Math.max(0, dig - (ip.length - semZeros.length));
+    ip = semZeros;
+    if (ip === '' && dp !== null) { ip = '0'; if (virgAntes) dig++; }
+    const out = ip.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (dp !== null ? ',' + dp : '');
+    let k = 0, c = 0;
+    while (k < out.length && c < dig) { if (/\d/.test(out[k])) c++; k++; }
+    if (virgAntes) { const ci = out.indexOf(','); if (ci >= 0 && k <= ci) k = ci + 1; }
+    if (out !== el.value) { el.value = out; if (document.activeElement === el) { try { el.setSelectionRange(k, k); } catch (e) { /* ok */ } } }
+  }
+  document.addEventListener('input', ev => { const el = ev.target; if (el.dataset && el.dataset.mask) aplicarMascara(el, ev); }, true);
+  // Ao sair do campo, completa o formato (ex.: "180" vira "180,00" em reais; "20," vira "20").
+  document.addEventListener('focusout', ev => {
+    const el = ev.target; if (!el.dataset || !el.dataset.mask || el.value === '') return;
+    const f = fmtMask(el.value, el.dataset.mask);
+    if (f !== el.value) { el.value = f; el.dispatchEvent(new Event('input', { bubbles: true })); }
+  }, true);
   const curto = s => { const t = String(s || '').replace(/\.$/, ''); return t.length > 60 ? t.slice(0, 58).replace(/[ ,]+\S*$/, '') + '…' : t; };
 
   const EXEMPLO = {
-    exemplo: true,
+    exemplo: true, cliente: '', orcId: null,
     empresa: { regime: 'simples', ano: 2027, rbt12: 360000, anexo: 'III', folha12: 90000, issPct: 5, dasMei: 86.05, lucroAlto: false },
     custos: {
       fixos: [{ nome: 'Aluguel e condomínio', valor: 2200 }, { nome: 'Energia, internet e telefone', valor: 450 },
@@ -29,7 +62,7 @@
       comissaoPct: 3, margemPct: 20, comprasComCreditoPct: 100, parcelas: 3, jurosPct: 2 }
   };
   const VAZIO = {
-    exemplo: false,
+    exemplo: false, cliente: '', orcId: null,
     empresa: { regime: 'simples', ano: 2027, rbt12: '', anexo: 'III', folha12: '', issPct: 5, dasMei: 86.05, lucroAlto: false },
     custos: { fixos: [{ nome: 'Aluguel', valor: '' }], proLabore: '', salarios: '', encargosPct: 36.2, pessoas: 1, horasDia: 8, diasMes: 21, produtividadePct: 85 },
     tarefas: [],
@@ -65,12 +98,13 @@
 
   // ---------- telas ----------
   // Tela inicial (orçamento) + páginas de apoio, escolhidas pelo # do endereço.
-  const VISTAS = { '#empresa': 'empresa', '#ajustes': 'ajustes', '#calculo': 'calculo', '#anos': 'anos', '#prazo': 'prazo', '#aliquotas': 'aliquotas' };
+  const VISTAS = { '#empresa': 'empresa', '#ajustes': 'ajustes', '#calculo': 'calculo', '#anos': 'anos', '#prazo': 'prazo', '#aliquotas': 'aliquotas', '#salvos': 'salvos' };
   function mostrar() {
     const v = VISTAS[location.hash] || 'orcamento';
-    ['orcamento', 'empresa', 'ajustes', 'calculo', 'anos', 'prazo', 'aliquotas'].forEach(n => { $('#view-' + n).hidden = n !== v; });
+    ['orcamento', 'empresa', 'ajustes', 'calculo', 'anos', 'prazo', 'aliquotas', 'salvos'].forEach(n => { $('#view-' + n).hidden = n !== v; });
     $('#mobilebar').hidden = v !== 'orcamento';
     $('#go-orcamento').hidden = v === 'orcamento';
+    if (v === 'salvos') renderSalvos();
     window.scrollTo(0, 0);
   }
   const ir = h => { if (location.hash !== h) location.hash = h; else mostrar(); };
@@ -90,7 +124,7 @@
       const v = get(el.dataset.k);
       if (el.type === 'checkbox') el.checked = !!v;
       else if (el.tagName === 'SELECT') el.value = String(v);
-      else el.value = el.hasAttribute('data-num') ? fmtIn(v) : (v ?? '');
+      else el.value = el.dataset.mask ? fmtMask(v, el.dataset.mask) : el.hasAttribute('data-num') ? fmtIn(v) : (v ?? '');
     });
     renderFixos();
     renderAliquotas();
@@ -102,7 +136,7 @@
     corpo.innerHTML = Object.keys(C.ANOS).map(a => {
       const P = C.ANOS[a], o = S.aliquotas[a] || {};
       const nota = a === '2026' ? 'teste, sem cobrança' : a <= '2028' ? 'definida' : a === '2033' ? 'estimada, sistema completo' : 'estimada';
-      const campo = k => `<span class="pctin"><input class="num" inputmode="decimal" data-aliq="${a}.${k}" value="${esc(o[k] ?? '')}" placeholder="${pctA(P[k]).replace('%', '')}" aria-label="${k.toUpperCase()} de ${a} em %"></span>`;
+      const campo = k => `<span class="pctin"><input class="num" data-mask="pct" inputmode="decimal" data-aliq="${a}.${k}" value="${esc(fmtMask(o[k], 'pct'))}" placeholder="${pctA(P[k]).replace('%', '')}" aria-label="${k.toUpperCase()} de ${a} em %"></span>`;
       return `<tr data-ano="${a}"><td>${a}<small>${nota}</small></td><td>${campo('cbs')}</td><td>${campo('ibs')}</td></tr>`;
     }).join('');
     marcarAliquotas();
@@ -128,7 +162,7 @@
     if (el.hasAttribute('data-num') && el.tagName === 'SELECT') v = Number(v);
     set(el.dataset.k, v); naoExemplo(el); update();
   });
-  const passo = d => { const m = Math.max(0, Math.min(80, C.num(S.trabalho.margemPct) + d)); S.trabalho.margemPct = m; $('#t-margem').value = fmtIn(m); update(); };
+  const passo = d => { const m = Math.max(0, Math.min(80, C.num(S.trabalho.margemPct) + d)); S.trabalho.margemPct = m; $('#t-margem').value = fmtMask(m, 'pct'); update(); };
   $('#m-menos').onclick = () => passo(-5); $('#m-mais').onclick = () => passo(5);
 
   function renderFixos() {
@@ -136,7 +170,7 @@
     S.custos.fixos.forEach((f, i) => {
       const r = document.createElement('div'); r.className = 'fixo';
       r.innerHTML = `<input id="fixo-nome-${i}" aria-label="Despesa" value="${esc(f.nome)}" placeholder="Despesa">
-        <input id="fixo-valor-${i}" class="num" inputmode="decimal" aria-label="Valor mensal em reais" value="${esc(fmtIn(f.valor))}" placeholder="R$/mês">
+        <input id="fixo-valor-${i}" class="num" data-mask="moeda" inputmode="decimal" aria-label="Valor mensal em reais" value="${esc(fmtMask(f.valor, 'moeda'))}" placeholder="R$/mês">
         <button type="button" aria-label="Remover ${esc(f.nome)}">×</button>`;
       r.children[0].addEventListener('input', e => { f.nome = e.target.value; S.exemplo = false; save(); });
       r.children[1].addEventListener('input', e => { f.valor = e.target.value; S.exemplo = false; update(); });
@@ -257,7 +291,7 @@
     presumido: 'IRPJ e CSLL sobre 32% da receita, ISS do município e, a partir de 2027, CBS/IBS por fora da nota.',
     real: 'IRPJ e CSLL sobre o lucro. A margem pedida já é a margem depois desses tributos.'
   };
-  let ultimo = null;
+  let ultimo = null, ultimoTexto = '';
 
   function update() {
     save();
@@ -336,7 +370,7 @@
       </div>
       <div class="price-foot">
         ${alertas.map(a => `<p class="alert">${esc(a)}</p>`).join('')}
-        <div class="actions"><button type="button" class="primary" id="copiar">Copiar orçamento</button>${navigator.share ? '<button type="button" id="compartilhar">Enviar (WhatsApp, e-mail…)</button>' : ''}</div>
+        <div class="actions"><button type="button" class="primary" id="salvar">${S.orcId ? 'Salvar alterações' : 'Salvar orçamento'}</button><button type="button" id="copiar">Copiar</button>${navigator.share ? '<button type="button" id="compartilhar">Enviar (WhatsApp, e-mail…)</button>' : ''}</div>
       </div>`;
     const chip = $('#chip-aliq'); if (chip) chip.onclick = () => ir('#aliquotas');
     marcarAliquotas();
@@ -380,13 +414,15 @@
 
     // ----- Página "Preço a prazo" -----
     prazoBox.innerHTML = `<div class="sec"><span class="eyebrow">Preço a prazo</span>
-      <div class="row"><label class="f"><span>Parcelas</span><input id="t-parcelas" class="num" inputmode="numeric" value="${esc(fmtIn(S.trabalho.parcelas))}"></label>
-      <label class="f"><span>Juros ao mês (%)</span><input id="t-juros" class="num" inputmode="decimal" value="${esc(fmtIn(S.trabalho.jurosPct))}"></label></div>
+      <div class="row"><label class="f"><span>Parcelas</span><input id="t-parcelas" class="num" data-mask="int" inputmode="numeric" value="${esc(fmtMask(S.trabalho.parcelas, 'int'))}"></label>
+      <label class="f"><span>Juros ao mês (%)</span><input id="t-juros" class="num" data-mask="pct" inputmode="decimal" value="${esc(fmtMask(S.trabalho.jurosPct, 'pct'))}"></label></div>
       <div class="lines"><div><span>${par.n}× de</span><span>${brl(par.parcela)}</span></div><div class="sub"><span>Total a prazo</span><span>${brl(par.total)}</span></div></div></div>`;
 
     anosBox.querySelectorAll('.yr').forEach(b => b.onclick = () => { S.empresa.ano = +b.dataset.ano; anoSel.value = b.dataset.ano; renderAliquotas(); update(); });
-    const keep = (id, k) => { const el = $(id); el.oninput = () => { S.trabalho[k] = el.value; const pos = el.selectionStart; update(); const n2 = $(id); n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (er) { /* ok */ } }; };
+    const keep = (id, k) => { const el = $(id); el.oninput = ev => { S.trabalho[k] = el.value; const pos = el.selectionStart; update(); if (!ev.isTrusted) return; const n2 = $(id); n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (er) { /* ok */ } }; };
     keep('#t-parcelas', 'parcelas'); keep('#t-juros', 'jurosPct');
+    ultimoTexto = textoOrcamento(r, s, par);
+    $('#salvar').onclick = salvarOrcamento;
     $('#copiar').onclick = () => copiar(textoOrcamento(r, s, par));
     const sh = $('#compartilhar');
     if (sh) sh.onclick = () => navigator.share({ title: 'Orçamento', text: textoOrcamento(r, s, par) }).catch(() => { /* cancelado */ });
@@ -400,6 +436,7 @@
     const validade = new Date(hoje.getTime() + 15 * 864e5).toLocaleDateString('pt-BR');
     return [
       'Orçamento',
+      S.cliente ? 'Cliente: ' + S.cliente : null,
       ...(S.tarefas.length ? ['Serviços:', ...S.tarefas.map(x => '- ' + x)] : (s ? [curto(s.descricao)] : [])),
       'Data: ' + hoje.toLocaleDateString('pt-BR'),
       'Valor: ' + brl(r.nota),
@@ -422,7 +459,7 @@
   }
   function toast(msg, acao) {
     const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h);
-    if (acao) { const b = document.createElement('button'); b.type = 'button'; b.textContent = acao.texto; b.onclick = acao.fn; t.append(' ', b); return; }
+    if (acao) { const b = document.createElement('button'); b.type = 'button'; b.textContent = acao.texto; b.onclick = () => { t.hidden = true; acao.fn(); }; t.append(' ', b); toast.h = setTimeout(() => { t.hidden = true; }, 6000); return; }
     toast.h = setTimeout(() => { t.hidden = true; }, 2500);
   }
 
@@ -435,7 +472,7 @@
 
   // ---------- cópia de segurança ----------
   $('#btn-exportar').onclick = () => {
-    const blob = new Blob([JSON.stringify(Object.assign({ app: 'precificador', exportadoEm: new Date().toISOString() }, S), null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(Object.assign({ app: 'precificador', exportadoEm: new Date().toISOString() }, S, { orcamentos: ORCS }), null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'precificador-backup-' + new Date().toISOString().slice(0, 10) + '.json';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     toast('Cópia de segurança salva');
@@ -447,9 +484,75 @@
       const o = JSON.parse(txt);
       if (!o || o.app !== 'precificador' || !o.empresa || !o.custos) throw new Error('arquivo');
       delete o.app; delete o.exportadoEm;
+      if (Array.isArray(o.orcamentos)) { ORCS = o.orcamentos.filter(x => x && x.id); gravarOrcs(); }
+      delete o.orcamentos;
       S = carregar(o); S.exemplo = false; fillForm(); renderServico(); update(); toast('Dados restaurados');
     }).catch(() => toast('Este arquivo não é uma cópia do Precificador.')).finally(() => { ev.target.value = ''; });
   };
+
+  // ---------- novo orçamento e orçamentos salvos ----------
+  const KEY_ORC = 'precificador.orcamentos';
+  let ORCS = [];
+  try { ORCS = JSON.parse(localStorage.getItem(KEY_ORC) || '[]'); if (!Array.isArray(ORCS)) ORCS = []; } catch (e) { ORCS = []; }
+  const gravarOrcs = () => { try { localStorage.setItem(KEY_ORC, JSON.stringify(ORCS)); } catch (e) { toast('Não foi possível salvar: o armazenamento do aparelho está cheio.'); } contarSalvos(); };
+  const contarSalvos = () => { $('#n-salvos').textContent = ORCS.length; };
+  const tituloOrc = o => o.cliente || (o.tarefas && o.tarefas[0]) || 'Orçamento sem nome';
+  const CAMPOS_TRABALHO = ['horas', 'materiais', 'terceiros', 'outros', 'km', 'horasViagem', 'pedagios'];
+
+  $('#btn-novo').onclick = () => {
+    const antes = clone(S);
+    S.tarefas = []; S.cliente = ''; S.orcId = null;
+    CAMPOS_TRABALHO.forEach(k => { S.trabalho[k] = ''; });
+    S.trabalho.parcelas = 1; S.trabalho.jurosPct = 0;
+    fillForm(); renderServico(); inicio(); update();
+    $('#o-cliente').focus();
+    toast('Novo orçamento em branco', { texto: 'Desfazer', fn: () => { S = antes; fillForm(); renderServico(); update(); } });
+  };
+
+  function salvarOrcamento() {
+    if (!ultimo) { toast('Complete o orçamento antes de salvar.'); return; }
+    const r = ultimo;
+    const reg = {
+      id: S.orcId || Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      salvoEm: new Date().toISOString(), cliente: S.cliente || '', tarefas: S.tarefas.slice(), trabalho: clone(S.trabalho),
+      ano: r.ano, regime: r.regime, valor: r.nota, preco: r.preco, cbs: r.CBS, ibs: r.IBS, lucro: r.lucro, margem: r.margemLiquida, texto: ultimoTexto
+    };
+    const i = ORCS.findIndex(o => o.id === reg.id);
+    if (i >= 0) ORCS.splice(i, 1);
+    ORCS.unshift(reg);
+    S.orcId = reg.id; gravarOrcs(); update();
+    toast(i >= 0 ? 'Alterações salvas' : 'Orçamento salvo neste aparelho', { texto: 'Ver salvos', fn: () => ir('#salvos') });
+  }
+
+  function baixarOrc(o) {
+    const nome = norm(tituloOrc(o)).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'orcamento';
+    const blob = new Blob(['\ufeff' + o.texto.replace(/\n/g, '\r\n')], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `orcamento-${nome}-${o.salvoEm.slice(0, 10)}.txt`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast('Arquivo baixado');
+  }
+
+  function renderSalvos() {
+    const box = $('#salvos-corpo');
+    if (!ORCS.length) { box.innerHTML = '<p class="vazio">Nenhum orçamento salvo ainda. Use o botão "Salvar orçamento" no cartão do preço.</p>'; return; }
+    box.innerHTML = ORCS.map(o => `<div class="salvo${o.id === S.orcId ? ' atual' : ''}">
+      <div><b>${esc(tituloOrc(o))}</b><div class="meta">${new Date(o.salvoEm).toLocaleDateString('pt-BR')} · ${esc((o.tarefas || []).join(', ') || 'sem tarefas')} · ${esc(NOMES[o.regime] || '')} ${o.ano}</div></div>
+      <span class="v">${brl(o.valor)}</span>
+      <div class="acoes"><button type="button" class="primary" data-abrir="${esc(o.id)}">Abrir</button><button type="button" data-baixar="${esc(o.id)}">Baixar arquivo</button><button type="button" data-apagar="${esc(o.id)}">Apagar</button></div>
+    </div>`).join('');
+  }
+  $('#salvos-corpo').addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    const id = b.dataset.abrir || b.dataset.baixar || b.dataset.apagar, o = ORCS.find(x => x.id === id); if (!o) return;
+    if (b.dataset.abrir) {
+      S.trabalho = mesclar(S.trabalho, o.trabalho); S.tarefas = (o.tarefas || []).slice(); S.cliente = o.cliente || ''; S.orcId = o.id;
+      if (C.ANOS[o.ano]) S.empresa.ano = o.ano;
+      fillForm(); renderServico(); inicio(); update(); toast('Orçamento aberto');
+    } else if (b.dataset.baixar) baixarOrc(o);
+    else if (b.dataset.confirmar !== '1') { b.dataset.confirmar = '1'; b.textContent = 'Toque de novo para apagar'; setTimeout(() => { if (b.isConnected) { b.dataset.confirmar = ''; b.textContent = 'Apagar'; } }, 4000); }
+    else { ORCS = ORCS.filter(x => x.id !== id); if (S.orcId === id) S.orcId = null; gravarOrcs(); renderSalvos(); update(); toast('Orçamento apagado'); }
+  });
+  contarSalvos();
 
   $('#mb-ver').onclick = () => $('#preco').scrollIntoView({ behavior: 'smooth', block: 'start' });
   fillForm(); renderServico(); mostrar(); update();

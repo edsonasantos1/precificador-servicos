@@ -23,42 +23,51 @@
 <style>
 /* Layout: tela de orçamento (entradas do trabalho + preço lado a lado; empilha no celular) e tela de configuração da empresa. */
 :root {
-  --bg: #f3f5f4; --surface: #ffffff; --ink: #15232b; --muted: #5b6a70; --line: #d9e0de;
-  --accent: #0e6f62; --accent-soft: #e1f1ed; --warn: #9a5b00; --warn-soft: #fbf0dc;
-  --c-custo: #44606b; --c-trib: #b7612c; --c-var: #8a7a3c; --c-lucro: #0e6f62; --c-fora: #6b5aa6;
+  --bg: #edf2f1; --surface: #ffffff; --ink: #0f1f26; --muted: #56676d; --line: #dce4e2;
+  --accent: #0b7a6b; --accent-soft: #def3ee; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --c-custo: #44606b; --c-trib: #c2632a; --c-var: #8a7a3c; --c-lucro: #0b7a6b; --c-fora: #6b5aa6;
+  --brand: #10333d; --hero: linear-gradient(145deg, #10333d 0%, #0d5a52 55%, #0b7a6b 100%);
+  --shadow: 0 1px 2px rgb(16 51 61 / .06), 0 10px 28px rgb(16 51 61 / .08);
   --f-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
   --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --f-num: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
-  --r: 10px;
+  --r: 16px;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #0f1719; --surface: #162125; --ink: #e5ecea; --muted: #97a6a9; --line: #2a3a3e;
+  --bg: #0c1416; --surface: #152024; --ink: #e5ecea; --muted: #97a6a9; --line: #273639;
   --accent: #4fc2ad; --accent-soft: #173a35; --warn: #f0b45a; --warn-soft: #3a2c14;
-  --c-custo: #8fa9b2; --c-trib: #e08a52; --c-var: #c9b76a; --c-lucro: #4fc2ad; --c-fora: #a596dd; color-scheme: dark } }
+  --c-custo: #8fa9b2; --c-trib: #e08a52; --c-var: #c9b76a; --c-lucro: #4fc2ad; --c-fora: #a596dd;
+  --hero: linear-gradient(145deg, #0f2b33 0%, #0e4a44 60%, #0c6457 100%); --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 10px 28px rgb(0 0 0 / .25); --on-accent: #0c1416; color-scheme: dark } }
 :root[data-theme="dark"] {
-  --bg: #0f1719; --surface: #162125; --ink: #e5ecea; --muted: #97a6a9; --line: #2a3a3e;
+  --bg: #0c1416; --surface: #152024; --ink: #e5ecea; --muted: #97a6a9; --line: #273639;
   --accent: #4fc2ad; --accent-soft: #173a35; --warn: #f0b45a; --warn-soft: #3a2c14;
-  --c-custo: #8fa9b2; --c-trib: #e08a52; --c-var: #c9b76a; --c-lucro: #4fc2ad; --c-fora: #a596dd; color-scheme: dark }
+  --c-custo: #8fa9b2; --c-trib: #e08a52; --c-var: #c9b76a; --c-lucro: #4fc2ad; --c-fora: #a596dd;
+  --hero: linear-gradient(145deg, #0f2b33 0%, #0e4a44 60%, #0c6457 100%); --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 10px 28px rgb(0 0 0 / .25); --on-accent: #0c1416; color-scheme: dark }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--f-body);
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .wrap { max-width: 1080px; margin: 0 auto; padding-block: 16px 40px }
-header.top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 16px }
+header.top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 18px }
+.marca { display: flex; align-items: center; gap: 12px; min-width: 0 }
+.marca img { width: 42px; height: 42px; border-radius: 12px; box-shadow: var(--shadow) }
+.marca small { display: block; font-size: .8rem; color: var(--muted); margin-top: 2px }
 h1 { font: 700 1.35rem/1.15 var(--f-display); margin: 0; letter-spacing: -0.01em }
 h2 { font: 600 1.05rem/1.3 var(--f-display); margin: 0 }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r) }
-.body { padding: 16px; display: grid; gap: 14px }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow) }
+.body { padding: 18px; display: grid; gap: 14px }
 .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px }
 label.f { display: grid; gap: 4px; font-size: .84rem; color: var(--muted); min-width: 0 }
-input, select { font: 15px var(--f-body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; min-width: 0 }
+input, select { font: 15px var(--f-body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; width: 100%; min-width: 0; transition: border-color .15s, background .15s }
+input:focus, select:focus { border-color: var(--accent); background: var(--surface) }
 input.num { font-family: var(--f-num); font-variant-numeric: tabular-nums }
 input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 .hint { font-size: .8rem; color: var(--muted); margin: 0 }
 .chk { display: flex; gap: 8px; align-items: flex-start; font-size: .9rem }
 .chk input { width: auto; margin-top: 4px }
-button { font: 500 .9rem var(--f-body); border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 7px 12px; cursor: pointer }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface) }
+button { font: 500 .9rem var(--f-body); border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 7px 12px; cursor: pointer }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); font-weight: 600 }
+button.primary:hover { filter: brightness(1.08) }
 button.link { border: 0; background: none; color: var(--accent); padding: 2px 0; text-decoration: underline }
 .mono, .total-line b { font-family: var(--f-num); font-variant-numeric: tabular-nums; font-weight: 500 }
 .code { font-family: var(--f-num); color: var(--accent); font-size: .85rem }
@@ -73,16 +82,18 @@ button.link { border: 0; background: none; color: var(--accent); padding: 2px 0;
 @media (max-width: 860px) { .quick { grid-template-columns: minmax(0, 1fr) } }
 .stack { display: grid; gap: 16px }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 16px }
-.tile { display: grid; gap: 2px; text-align: left; align-content: start; padding: 14px 16px; border-radius: var(--r); background: var(--surface); min-height: 72px }
-.tile b { font: 600 .95rem var(--f-display); color: var(--accent) }
+.tile { position: relative; display: grid; gap: 2px; text-align: left; align-content: start; padding: 16px 40px 16px 16px; border-radius: var(--r); background: var(--surface); min-height: 76px; box-shadow: var(--shadow); transition: transform .15s, border-color .15s }
+.tile::after { content: "→"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--accent); font: 600 1.1rem var(--f-display) }
+.tile b { font: 600 .98rem var(--f-display); color: var(--ink) }
 .tile span { font-size: .8rem; color: var(--muted) }
-.tile:hover { border-color: var(--accent); background: var(--accent-soft) }
+.tile:hover { border-color: var(--accent); transform: translateY(-1px) }
 .page { display: grid; gap: 14px; max-width: 760px }
 .page .voltar { justify-self: start }
 .ph { font: 700 1.2rem/1.2 var(--f-display) }
 .page .card > .sec:first-child { border-top: 0 }
 .price-head .ctx { margin-top: 6px }
-.ct { font: 700 1.2rem/1.2 var(--f-display); margin: 0 0 6px }
+.ct { font: 700 1.2rem/1.2 var(--f-display); margin: 0 0 6px; display: flex; align-items: center; gap: 10px }
+.ct .n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font: 700 .9rem var(--f-display); flex: none }
 .tarefas { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
 .tarefas li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 1rem }
 .tarefas li span { flex: 1; min-width: 0; overflow-wrap: anywhere }
@@ -103,27 +114,44 @@ button.link { border: 0; background: none; color: var(--accent); padding: 2px 0;
 .q .opts button[aria-pressed="true"] { background: var(--accent); color: var(--surface); border-color: var(--accent) }
 .main-in { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
 @media (max-width: 520px) { .main-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) } .main-in label:first-child { grid-column: 1 / -1 } }
-.main-in input { font: 500 1.35rem var(--f-num); padding: 10px 12px }
-.margin-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .9rem }
-.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; overflow: hidden }
-.stepper button { border: 0; border-radius: 0; padding: 6px 12px; font-size: 1rem }
-.stepper input { width: 64px; border: 0; border-radius: 0; text-align: center; background: var(--surface) }
+.main-in input { font: 500 1.4rem var(--f-num); padding: 10px 12px }
+.margin-row { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; font-size: .95rem; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft) }
+.margin-row > span:first-child { font-weight: 600 }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--accent); border-radius: 10px; overflow: hidden; background: var(--surface) }
+.stepper button { border: 0; border-radius: 0; padding: 8px 14px; font-size: 1.1rem; color: var(--accent); font-weight: 700 }
+.stepper input { width: 70px; border: 0; border-radius: 0; text-align: center; background: var(--surface); font: 600 1.2rem var(--f-num) }
 details.more > summary { cursor: pointer; color: var(--accent); font-size: .9rem; font-weight: 500 }
 details.more[open] > summary { margin-bottom: 12px }
 
-.price { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); overflow: hidden }
+.price { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); overflow: hidden; border: 0 }
 @media (max-width: 860px) { .price { position: static } }
-.price-head { padding: 16px; display: grid; gap: 4px }
-.big { font: 700 2.6rem/1.05 var(--f-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums }
-.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0 16px 14px }
-.kpis div { display: grid; font-size: .78rem; color: var(--muted) }
-.kpis b { font: 500 .95rem var(--f-num); color: var(--ink); font-variant-numeric: tabular-nums }
-.bar { display: flex; height: 12px; border-radius: 4px; overflow: hidden; background: var(--line) }
+.price-hero { --c-custo: #a9c0c6; --c-lucro: #6fe0c8; --c-var: #e2cf7f; --c-trib: #ff9d5c; --c-fora: #c3b5ff; background: var(--hero); color: #fff; padding: 20px 20px 18px; display: grid; gap: 14px }
+.price-head { display: grid; gap: 2px }
+.price-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap }
+.price-top .lbl { font: 500 .74rem var(--f-num); letter-spacing: .1em; text-transform: uppercase; color: rgb(255 255 255 / .75) }
+.aliq-chip { font: 500 .74rem var(--f-num); padding: 3px 10px; border-radius: 99px; background: rgb(255 255 255 / .12); border: 1px solid rgb(255 255 255 / .3); color: #fff }
+.aliq-chip:hover { background: rgb(255 255 255 / .22) }
+.aliq-chip.alt { background: #f0b45a; border-color: #f0b45a; color: #2b1d05 }
+.big { font: 700 clamp(2.4rem, 7vw, 3.2rem)/1.05 var(--f-display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; margin-top: 4px }
+.price-sub { font-size: .84rem; color: rgb(255 255 255 / .8) }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+.kpi { display: grid; gap: 1px; padding: 10px 11px; border-radius: 12px; background: rgb(255 255 255 / .1); font-size: .74rem; color: rgb(255 255 255 / .78); min-width: 0 }
+.kpi b { font: 600 1.02rem var(--f-num); color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.kpi em { font-style: normal; font-weight: 600; color: #fff }
+.kpi.lucro { background: #fff; color: var(--muted) }
+.kpi.lucro b { color: #0b7a6b } .kpi.lucro em { color: #0b7a6b }
+.kpi.trib em { color: #ffcf9e }
+@media (max-width: 400px) { .kpis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) } .kpi.lucro { grid-column: 1 / -1 } }
+.price .bar { height: 8px; background: rgb(255 255 255 / .15) }
+.price .legend { color: rgb(255 255 255 / .8); font-size: .72rem }
+.price-ctx { font-size: .78rem; color: rgb(255 255 255 / .7) }
+.price-foot { display: grid; gap: 10px; padding: 14px 16px 16px }
+.bar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: var(--line) }
 .bar i { display: block; height: 100% }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .78rem; color: var(--muted) }
 .legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; background: var(--dot) }
-.actions { display: flex; gap: 8px; padding: 0 16px 16px; flex-wrap: wrap }
-.actions button { flex: 1 1 auto }
+.actions { display: flex; gap: 8px; flex-wrap: wrap }
+.actions button { flex: 1 1 auto; padding: 10px 14px }
 .sec { padding: 14px 16px; border-top: 1px dashed var(--line); display: grid; gap: 8px }
 .lines { display: grid; gap: 4px; font-size: .9rem }
 .lines div { display: flex; justify-content: space-between; gap: 12px }
@@ -148,12 +176,25 @@ details.det[open] > summary::after { content: "−" }
 .mobilebar { display: none }
 @media (max-width: 860px) {
   .mobilebar:not([hidden]) { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; justify-content: space-between; align-items: center; gap: 12px;
-    background: var(--ink); color: var(--bg); padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)) }
-  .mobilebar b { font: 700 1.3rem var(--f-display); font-variant-numeric: tabular-nums }
-  .mobilebar button { background: transparent; color: var(--bg); border-color: var(--bg) }
+    background: var(--hero); color: #fff; box-shadow: 0 -6px 20px rgb(0 0 0 / .18); padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)) }
+  .mobilebar b { font: 700 1.45rem var(--f-display); font-variant-numeric: tabular-nums }
+  .mobilebar small { display: block; font-size: .72rem; opacity: .8 }
+  .mobilebar button { background: #fff; color: #0b5a50; border-color: #fff; font-weight: 600 }
   .wrap { padding-bottom: 90px }
 }
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: .9rem; z-index: 9 }
+
+/* Alíquotas de CBS e IBS */
+.aliq { width: 100%; border-collapse: collapse; font-size: .9rem }
+.aliq th { text-align: left; font: 500 .74rem var(--f-num); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 0 6px 8px }
+.aliq td { padding: 5px 6px; border-top: 1px solid var(--line); vertical-align: middle }
+.aliq td:first-child { font: 600 .95rem var(--f-num); white-space: nowrap }
+.aliq td small { display: block; font-size: .72rem; color: var(--muted); font-family: var(--f-body); font-weight: 400 }
+.aliq .pctin { position: relative }
+.aliq .pctin input { padding-right: 26px; text-align: right }
+.aliq .pctin::after { content: "%"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: .85rem }
+.aliq tr.mudou td:first-child { color: var(--warn) }
+.aliq tr.atual td { background: var(--accent-soft) }
 
 /* Configuração */
 .cfg { display: grid; gap: 12px; max-width: 760px }
@@ -203,7 +244,7 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
 <body>
 <div class="wrap">
   <header class="top">
-    <h1>Precificador de Serviços</h1>
+    <div class="marca"><img src="icon-192.png" alt=""><div><h1>Precificador de Serviços</h1><small>Quanto cobrar, já com a reforma tributária</small></div></div>
     <nav style="display:flex;gap:8px;flex-wrap:wrap">
       <button type="button" id="btn-instalar" class="so-navegador" hidden>Instalar app</button>
       <button type="button" id="go-orcamento" hidden>← Voltar ao orçamento</button>
@@ -231,7 +272,7 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
       <div class="stack">
         <div class="card"><div class="body">
           <div class="svc">
-            <h2 class="ct">1 · O que precisa ser feito?</h2>
+            <h2 class="ct"><span class="n">1</span>O que precisa ser feito?</h2>
             <p class="hint">Liste cada tarefa do serviço. Ex.: consertar a ventoinha, pintar o quarto.</p>
             <ul class="tarefas" id="tarefas"></ul>
             <form class="add-tarefa" id="form-tarefa">
@@ -242,7 +283,7 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
         </div></div>
 
         <div class="card"><div class="body">
-          <h2 class="ct">2 · Quanto trabalho dá?</h2>
+          <h2 class="ct"><span class="n">2</span>Quanto trabalho dá?</h2>
           <div class="main-in">
             <label class="f"><span>Horas de trabalho</span><input id="t-horas" class="num" inputmode="decimal" data-k="trabalho.horas" data-num></label>
             <label class="f"><span>Material (R$)</span><input id="t-materiais" class="num" inputmode="decimal" data-k="trabalho.materiais" data-num></label>
@@ -263,6 +304,7 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
       <button type="button" class="tile" data-go="#calculo"><b>Como o preço é formado</b><span>Custos, impostos e lucro</span></button>
       <button type="button" class="tile" data-go="#prazo"><b>Preço a prazo</b><span>Parcelas e juros</span></button>
       <button type="button" class="tile" data-go="#anos"><b>Preço em outros anos</b><span>Efeito da reforma tributária</span></button>
+      <button type="button" class="tile" data-go="#aliquotas"><b>Alíquotas de CBS e IBS</b><span>Ver ou alterar os percentuais</span></button>
       <button type="button" class="tile" data-go="#ajustes"><b>Mais ajustes</b><span>Terceiros, viagem, comissão, ano</span></button>
       <button type="button" class="tile" data-go="#empresa"><b>Minha empresa e custos</b><span>Atividade, regime, despesas e horas</span></button>
     </nav>
@@ -283,6 +325,19 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
           <label class="f" data-show="presumido real simples_hibrido"><span>Compras com CBS/IBS destacado (%)</span><input id="t-credito" class="num" inputmode="decimal" data-k="trabalho.comprasComCreditoPct" data-num></label>
           <label class="f"><span>Ano do cálculo</span><select id="empresa-ano" data-k="empresa.ano" data-num></select></label>
         </div>
+      </div></div>
+      <button type="button" class="primary voltar">Voltar ao orçamento</button>
+    </div>
+  </section>
+
+  <section id="view-aliquotas" hidden>
+    <div class="page">
+      <h2 class="ph">Alíquotas de CBS e IBS</h2>
+      <div class="card"><div class="body">
+        <p class="hint" style="font-size:.88rem">Em <b>2027 e 2028</b> a CBS é de <b>10,4%</b> (alíquota de referência de 10,5% fixada pelo Senado, menos 0,1 ponto previsto no art. 347 da LC 214/2025) e o IBS é de <b>0,10%</b> (0,05% estadual + 0,05% municipal). De 2029 em diante os valores são estimativas: CBS de 10,5% e IBS subindo até 17,7% em 2033.</p>
+        <p class="hint" style="font-size:.88rem">Se uma alíquota mudar, digite o novo percentual no ano. Campo vazio usa o valor padrão. Vale para todos os orçamentos e fica guardado neste aparelho.</p>
+        <table class="aliq"><thead><tr><th>Ano</th><th>CBS</th><th>IBS</th></tr></thead><tbody id="aliq-corpo"></tbody></table>
+        <button type="button" id="aliq-padrao" style="justify-self:start">Voltar aos valores padrão</button>
       </div></div>
       <button type="button" class="primary voltar">Voltar ao orçamento</button>
     </div>
@@ -395,9 +450,9 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
     </div>
   </section>
 
-  <p class="foot">Cálculo orientativo com as regras da LC 214/2025, LC 123/2006 e LC 224/2025 vigentes em dezembro de 2026 e alíquotas de referência estimadas (CBS 8,8% e IBS 17,7% a partir de 2033). Confirme com seu contador antes de fechar preços. Os dados ficam só neste aparelho. <a href="termos.html">Termos de uso</a> · <a href="privacidade.html">Privacidade</a></p>
+  <p class="foot">Cálculo orientativo com as regras da LC 214/2025, LC 123/2006 e LC 224/2025 vigentes em dezembro de 2026 e alíquotas de CBS 10,4% e IBS 0,10% em 2027 e 2028 (de 2029 em diante, CBS de 10,5% e IBS estimado, até 17,7% em 2033), que você pode alterar em "Alíquotas de CBS e IBS". Confirme com seu contador antes de fechar preços. Os dados ficam só neste aparelho. <a href="termos.html">Termos de uso</a> · <a href="privacidade.html">Privacidade</a></p>
 </div>
-<div class="mobilebar" id="mobilebar"><span>Cobre</span><b id="mb-total">–</b><button type="button" id="mb-ver">Ver resumo</button></div>
+<div class="mobilebar" id="mobilebar"><span><small>Cobre do cliente</small><b id="mb-total">–</b></span><button type="button" id="mb-ver">Ver resumo</button></div>
 <dialog class="instalar" id="dlg-instalar" aria-labelledby="dlg-instalar-titulo">
   <div class="in">
     <div class="topo"><img src="icon-192.png" alt=""><div><h2 id="dlg-instalar-titulo">Instalar o Precificador</h2><p class="hint" id="dlg-instalar-onde"></p></div></div>

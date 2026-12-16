@@ -38,7 +38,7 @@ Depois de aberto uma vez, o app funciona sem internet. Quando sai uma versão no
 | tests/calc.test.js | Testes automáticos do motor de cálculo |
 | tests/pwa.test.js | Testes do manifesto, ícones e da lista de arquivos offline |
 
-As alíquotas por ano e as tabelas do Simples ficam no topo de `calc.js` (`ANOS` e `SIMPLES`).
+As alíquotas padrão por ano (CBS 10,4% e IBS 0,10% em 2027 e 2028) e as tabelas do Simples ficam no topo de `calc.js` (`ANOS` e `SIMPLES`). O usuário pode trocar CBS e IBS de cada ano na tela "Alíquotas de CBS e IBS"; o que ele digita fica guardado no aparelho.
 
 ## Testes
 

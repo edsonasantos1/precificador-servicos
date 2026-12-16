@@ -26,14 +26,50 @@
           [1800000, .205, 17100, .1915, .21], [3600000, .23, 62100, .1715, .235], [4800000, .305, 540000, .20, 0]]
   };
   const LIMITE_MEI = 81000;
+  const SUBLIMITE_SIMPLES = 3600000;   // acima disso o ISS sai do DAS (LC 123, art. 13-A)
+  const LIMITE_SIMPLES = 4800000;
+  const ISS_MAX_DAS = 0.05;            // teto do ISS dentro do DAS (notas dos Anexos III e IV)
+  const PRESUMIDO_LIMITE_LC224 = 5000000; // LC 224/2025: presunção +10% na receita anual acima de R$ 5 mi
 
-  const n = v => (typeof v === 'number' && isFinite(v)) ? v : (parseFloat(String(v ?? '').replace(/\./g, '').replace(',', '.')) || 0);
+  // Converte texto digitado em número. Aceita "1.234,56", "1234,56", "1,5" e também "1.5" (teclado com ponto).
+  // Um único ponto seguido de 3 dígitos é tratado como milhar ("1.500" = 1500).
+  function n(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : 0;
+    let t = String(v ?? '').trim().replace(/\s|R\$/g, '');
+    if (!t) return 0;
+    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+    else if ((t.match(/\./g) || []).length > 1 || /^\d{1,3}\.\d{3}$/.test(t.replace(/^-/, ''))) t = t.replace(/\./g, '');
+    const x = parseFloat(t);
+    return isFinite(x) ? x : 0;
+  }
 
   function simplesEfetiva(anexo, rbt12) {
     const tab = SIMPLES[anexo] || SIMPLES.III;
     const f = tab.find(r => rbt12 <= r[0]) || tab[tab.length - 1];
-    const ef = rbt12 > 0 ? (rbt12 * f[1] - f[2]) / rbt12 : f[1];
-    return { efetiva: Math.max(ef, 0), nominal: f[1], faixa: tab.indexOf(f) + 1, shPisCofins: f[3], shIss: f[4] };
+    const ef = Math.max(rbt12 > 0 ? (rbt12 * f[1] - f[2]) / rbt12 : f[1], 0);
+    let shPisCofins = f[3], shIss = f[4];
+    // ISS efetivo no DAS limitado a 5%; o excesso vai, proporcionalmente, para os tributos federais da faixa.
+    if (ef > 0 && ef * shIss > ISS_MAX_DAS) {
+      const novoIss = ISS_MAX_DAS / ef;
+      shPisCofins *= (1 - novoIss) / (1 - shIss);
+      shIss = novoIss;
+    }
+    return { efetiva: ef, nominal: f[1], faixa: tab.indexOf(f) + 1, shPisCofins, shIss, issForaDoDas: rbt12 > SUBLIMITE_SIMPLES };
+  }
+
+  // Percentual de presunção médio do Lucro Presumido para serviços (32%), com o acréscimo da LC 224/2025.
+  function presuncaoServicos(rbt12) {
+    const base = 0.32;
+    if (!(rbt12 > PRESUMIDO_LIMITE_LC224)) return base;
+    return base + base * 0.10 * (rbt12 - PRESUMIDO_LIMITE_LC224) / rbt12;
+  }
+
+  // INSS patronal de 20% sobre o pró-labore: devido fora do DAS no Presumido, no Real e no Anexo IV do Simples.
+  function inssProLaboreAliq(e) {
+    if (!e) return 0;
+    if (e.regime === 'presumido' || e.regime === 'real') return 0.20;
+    if ((e.regime === 'simples' || e.regime === 'simples_hibrido') && anexoAplicado(e) === 'IV') return 0.20;
+    return 0;
   }
 
   function anexoAplicado(e) {
@@ -46,9 +82,10 @@
     const fixos = (c.fixos || []).reduce((a, x) => a + n(x.valor), 0);
     const folha = n(c.salarios) * (1 + n(c.encargosPct) / 100);
     const das = s.empresa.regime === 'mei' ? n(s.empresa.dasMei) : 0;
+    const inssProLabore = n(c.proLabore) * inssProLaboreAliq(s.empresa);
     const horas = n(c.pessoas) * n(c.horasDia) * n(c.diasMes) * n(c.produtividadePct) / 100;
-    const mensal = fixos + n(c.proLabore) + folha + das;
-    return { fixos, folha, das, mensal, horas, valor: horas > 0 ? mensal / horas : 0 };
+    const mensal = fixos + n(c.proLabore) + inssProLabore + folha + das;
+    return { fixos, folha, das, inssProLabore, mensal, horas, valor: horas > 0 ? mensal / horas : 0 };
   }
 
   // Calcula o preço de um serviço para um ano e regime.
@@ -78,16 +115,32 @@
     // Tributos por dentro (t), ISS separado nos regimes fora do Simples
     let tDentro = 0, issAliq = 0, sn = null, irLucro = 0;
     const issMun = n(e.issPct) / 100;
+    const rbt12 = n(e.rbt12);
+    let presuncao = 0;
     if (regime === 'mei') {
       tDentro = 0;
-      if (n(e.rbt12) > LIMITE_MEI) avisos.push('O faturamento informado passa do limite anual do MEI (R$ 81.000).');
+      if (rbt12 > LIMITE_MEI) avisos.push('O faturamento informado passa do limite anual do MEI (R$ 81.000).');
     } else if (regime === 'simples' || regime === 'simples_hibrido') {
-      sn = simplesEfetiva(anexoAplicado(e), n(e.rbt12));
+      sn = simplesEfetiva(anexoAplicado(e), rbt12);
       sn.anexo = anexoAplicado(e);
       tDentro = regime === 'simples' ? sn.efetiva : sn.efetiva * (1 - sn.shPisCofins - sn.shIss * A.ibsProp);
+      if (sn.issForaDoDas) {
+        issAliq = issMun * A.iss;
+        avisos.push('Faturamento acima do sublimite de R$ 3,6 milhões: o ISS é pago fora do DAS, pela alíquota do município. Confirme com seu contador.');
+      }
+      if (rbt12 > LIMITE_SIMPLES) avisos.push('O faturamento informado passa do limite do Simples Nacional (R$ 4,8 milhões). A empresa deve sair do Simples.');
+      if (e.anexo === 'V' && sn.anexo === 'III') avisos.push('Fator R de 28% ou mais: o cálculo usa o Anexo III no lugar do Anexo V.');
     } else if (regime === 'presumido') {
-      tDentro = 0.32 * 0.15 + 0.32 * 0.09 + (e.lucroAlto ? 0.32 * 0.10 : 0) + (A.pisCofins ? 0.0365 : 0);
+      presuncao = presuncaoServicos(rbt12);
+      // Adicional de 10% do IRPJ sobre a base acima de R$ 20 mil/mês: calculado pelo faturamento, se informado.
+      let adicional = e.lucroAlto ? presuncao * 0.10 : 0;
+      if (rbt12 > 0) {
+        const baseMes = rbt12 / 12 * presuncao;
+        adicional = baseMes > 20000 ? presuncao * 0.10 * (baseMes - 20000) / baseMes : 0;
+      }
+      tDentro = presuncao * 0.15 + presuncao * 0.09 + adicional + (A.pisCofins ? 0.0365 : 0);
       issAliq = issMun * A.iss;
+      if (rbt12 > PRESUMIDO_LIMITE_LC224) avisos.push('Faturamento acima de R$ 5 milhões: a presunção de lucro sobe 10% na parte excedente (LC 224/2025).');
     } else if (regime === 'real') {
       tDentro = A.pisCofins ? 0.0925 : 0;
       issAliq = issMun * A.iss;
@@ -114,7 +167,7 @@
       P = Pn;
     }
     // 2026: CBS/IBS de teste, só destacados (sem cobrança)
-    const teste = !A.cobra && regular !== undefined && ['presumido', 'real'].includes(regime)
+    const teste = !A.cobra && ['presumido', 'real'].includes(regime)
       ? { cbs: P * A.cbs * (1 - n(red.cbs) / 100), ibs: P * A.ibs * (1 - n(red.ibs) / 100) } : null;
 
     const tribDentro = P * tDentro;
@@ -132,7 +185,7 @@
 
     return {
       ano, regime, custoHora: ch, maoDeObra, deslocamento, compras, outros: n(t.outros), credito, custo: C,
-      tDentro, tribDentro, ISS, issAliq, despVar, ir, lucro, margemLiquida: P > 0 ? lucro / P : 0,
+      tDentro, presuncao, tribDentro, ISS, issAliq, despVar, ir, lucro, margemLiquida: P > 0 ? lucro / P : 0,
       preco: P, CBS, IBS, cbsAliq: porFora ? cbsAliq : 0, ibsAliq: porFora ? ibsAliq : 0, nota, teste,
       creditoCliente, custoClienteEmpresa: nota - creditoCliente, simples: sn, avisos
     };
@@ -144,6 +197,7 @@
     return { parcela: p, total: p * k, n: k };
   }
 
-  const api = { ANOS, SIMPLES, LIMITE_MEI, calcular, custoHora, simplesEfetiva, anexoAplicado, parcelas, num: n };
+  const api = { ANOS, SIMPLES, LIMITE_MEI, SUBLIMITE_SIMPLES, LIMITE_SIMPLES, calcular, custoHora, simplesEfetiva, anexoAplicado,
+    presuncaoServicos, inssProLaboreAliq, parcelas, num: n };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calc = api;
 })(this);

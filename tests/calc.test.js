@@ -97,7 +97,7 @@ test('Simples com CBS/IBS por fora: DAS sem a parcela de PIS/Cofins e CBS/IBS na
   const r = C.calcular(cenario({ empresa: { regime: 'simples_hibrido', ano: 2027 } }));
   const ef = (360000 * 0.112 - 9360) / 360000;
   perto(r.tDentro, ef * (1 - 0.171));
-  perto(r.CBS, r.preco * 0.087);
+  perto(r.CBS, r.preco * 0.104);
   perto(r.creditoCliente, r.CBS + r.IBS);
   // em 2026 não existe a opção: volta ao Simples normal
   const r26 = C.calcular(cenario({ empresa: { regime: 'simples_hibrido', ano: 2026 } }));
@@ -115,11 +115,11 @@ test('Lucro Presumido 2027: fórmula fechada com ISS (base inclui CBS/IBS) e CBS
   const r = C.calcular(s);
   const t = 0.32 * 0.15 + 0.32 * 0.09;              // sem PIS/Cofins a partir de 2027
   const div = 1 - t - 0.03 - 0.20;
-  const a = 0.087 + 0.001, iss = 0.05;
+  const a = 0.104 + 0.001, iss = 0.05;
   const P = r.custo / (div - iss * (1 + a) / (1 + iss * a));
   perto(r.preco, P, 1e-9);
   perto(r.ISS, iss * (P + r.CBS + r.IBS), 1e-9);
-  perto(r.CBS, (P - r.ISS) * 0.087, 1e-9);
+  perto(r.CBS, (P - r.ISS) * 0.104, 1e-9);
   perto(r.nota, P + r.CBS + r.IBS, 1e-9);
 });
 
@@ -134,7 +134,7 @@ test('Lucro Presumido: adicional do IRPJ pelo faturamento e LC 224/2025', () => 
 test('2033 com redução de 60%: só CBS/IBS, sem ISS', () => {
   const r = C.calcular(cenario({ empresa: { regime: 'presumido', ano: 2033, rbt12: 0 } }), { reducao: { ibs: 60, cbs: 60 } });
   assert.equal(r.ISS, 0);
-  perto(r.CBS + r.IBS, r.preco * (0.088 + 0.177) * 0.4, 1e-9);
+  perto(r.CBS + r.IBS, r.preco * (0.105 + 0.177) * 0.4, 1e-9);
 });
 
 test('Lucro Real: a margem pedida é a margem depois de IRPJ/CSLL', () => {
@@ -186,4 +186,30 @@ test('servicos.json: 200 itens e toda classificação aponta para uma redução 
       assert.ok(R.reducaoIBS >= 0 && R.reducaoIBS <= 100 && R.reducaoCBS >= 0 && R.reducaoCBS <= 100, c);
     }
   }
+});
+
+test('alíquotas padrão: CBS 10,4% e IBS 0,10% em 2027 e 2028', () => {
+  for (const ano of [2027, 2028]) {
+    const A = C.aliquotasAno({}, ano);
+    perto(A.cbs, 0.104, 1e-12); perto(A.ibs, 0.001, 1e-12);
+    assert.equal(A.alterada, false);
+  }
+  const r = C.calcular(cenario({ empresa: { regime: 'presumido', rbt12: 0 } }));
+  perto(r.cbsAliq, 0.104, 1e-12); perto(r.ibsAliq, 0.001, 1e-12);
+});
+
+test('alíquotas alteradas pelo usuário valem só no ano escolhido; vazio volta ao padrão', () => {
+  const s = cenario({ empresa: { regime: 'presumido', rbt12: 0 } });
+  s.aliquotas = { 2027: { cbs: '9,5', ibs: '0,2' }, 2028: { cbs: '', ibs: '' } };
+  const r = C.calcular(s);
+  perto(r.cbsAliq, 0.095, 1e-12); perto(r.ibsAliq, 0.002, 1e-12);
+  assert.equal(r.aliquotas.alterada, true);
+  perto(r.CBS, (r.preco - r.ISS) * 0.095, 1e-9);
+  const r28 = C.calcular(s, { ano: 2028 });
+  perto(r28.cbsAliq, 0.104, 1e-12);
+  assert.equal(r28.aliquotas.alterada, false);
+  // valor inválido é ignorado
+  s.aliquotas[2027] = { cbs: 'abc', ibs: '150' };
+  perto(C.calcular(s).cbsAliq, 0.104, 1e-12);
+  perto(C.calcular(s).ibsAliq, 0.001, 1e-12);
 });

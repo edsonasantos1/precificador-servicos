@@ -6,6 +6,8 @@
   const $ = s => document.querySelector(s);
   const brl = v => (isFinite(v) ? v : 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const pct = v => ((isFinite(v) ? v : 0) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+  // Alíquotas de CBS/IBS: mostra 2 casas quando é menor que 1% (ex.: 0,10%).
+  const pctA = v => ((isFinite(v) ? v : 0) * 100).toLocaleString('pt-BR', { minimumFractionDigits: v < 0.01 ? 2 : 1, maximumFractionDigits: 2 }) + '%';
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const fmtIn = v => (v === '' || v == null) ? '' : String(v).replace('.', ',');
@@ -22,6 +24,7 @@
     tarefas: ['Consertar a ventoinha', 'Limpar e fazer a manutenção'],
     servico: { item: '01.07', nbs: 0, cclass: '000001', respostas: {} },
     recentes: ['01.07', '14.02', '07.10'],
+    aliquotas: {},
     trabalho: { horas: 6, materiais: 180, terceiros: '', outros: '', km: 30, rsKm: 1.1, horasViagem: '', pedagios: '',
       comissaoPct: 3, margemPct: 20, comprasComCreditoPct: 100, parcelas: 3, jurosPct: 2 }
   };
@@ -32,6 +35,7 @@
     tarefas: [],
     servico: { item: null, nbs: 0, cclass: '000001', respostas: {} },
     recentes: [],
+    aliquotas: {},
     trabalho: { horas: '', materiais: '', terceiros: '', outros: '', km: '', rsKm: 1.1, horasViagem: '', pedagios: '',
       comissaoPct: '', margemPct: 20, comprasComCreditoPct: 100, parcelas: 1, jurosPct: 0 }
   };
@@ -50,6 +54,7 @@
     if (!Array.isArray(x.recentes)) x.recentes = [];
     if (!Array.isArray(x.tarefas) || (obj && !Array.isArray(obj.tarefas) && !x.exemplo)) x.tarefas = [];
     if (!Array.isArray(x.custos.fixos)) x.custos.fixos = [];
+    if (!x.aliquotas || typeof x.aliquotas !== 'object' || Array.isArray(x.aliquotas)) x.aliquotas = {};
     if (!x.servico || typeof x.servico.respostas !== 'object') x.servico = clone(VAZIO.servico);
     return x;
   };
@@ -60,10 +65,10 @@
 
   // ---------- telas ----------
   // Tela inicial (orçamento) + páginas de apoio, escolhidas pelo # do endereço.
-  const VISTAS = { '#empresa': 'empresa', '#ajustes': 'ajustes', '#calculo': 'calculo', '#anos': 'anos', '#prazo': 'prazo' };
+  const VISTAS = { '#empresa': 'empresa', '#ajustes': 'ajustes', '#calculo': 'calculo', '#anos': 'anos', '#prazo': 'prazo', '#aliquotas': 'aliquotas' };
   function mostrar() {
     const v = VISTAS[location.hash] || 'orcamento';
-    ['orcamento', 'empresa', 'ajustes', 'calculo', 'anos', 'prazo'].forEach(n => { $('#view-' + n).hidden = n !== v; });
+    ['orcamento', 'empresa', 'ajustes', 'calculo', 'anos', 'prazo', 'aliquotas'].forEach(n => { $('#view-' + n).hidden = n !== v; });
     $('#mobilebar').hidden = v !== 'orcamento';
     $('#go-orcamento').hidden = v === 'orcamento';
     window.scrollTo(0, 0);
@@ -88,7 +93,34 @@
       else el.value = el.hasAttribute('data-num') ? fmtIn(v) : (v ?? '');
     });
     renderFixos();
+    renderAliquotas();
   }
+
+  // ---------- alíquotas de CBS e IBS (padrão por ano, com troca pelo usuário) ----------
+  function renderAliquotas() {
+    const corpo = $('#aliq-corpo');
+    corpo.innerHTML = Object.keys(C.ANOS).map(a => {
+      const P = C.ANOS[a], o = S.aliquotas[a] || {};
+      const nota = a === '2026' ? 'teste, sem cobrança' : a <= '2028' ? 'definida' : a === '2033' ? 'estimada, sistema completo' : 'estimada';
+      const campo = k => `<span class="pctin"><input class="num" inputmode="decimal" data-aliq="${a}.${k}" value="${esc(o[k] ?? '')}" placeholder="${pctA(P[k]).replace('%', '')}" aria-label="${k.toUpperCase()} de ${a} em %"></span>`;
+      return `<tr data-ano="${a}"><td>${a}<small>${nota}</small></td><td>${campo('cbs')}</td><td>${campo('ibs')}</td></tr>`;
+    }).join('');
+    marcarAliquotas();
+  }
+  function marcarAliquotas() {
+    $('#aliq-corpo').querySelectorAll('tr').forEach(tr => {
+      const a = tr.dataset.ano;
+      tr.classList.toggle('mudou', C.aliquotasAno(S, +a).alterada);
+      tr.classList.toggle('atual', +a === +S.empresa.ano);
+    });
+  }
+  $('#aliq-corpo').addEventListener('input', ev => {
+    const k = ev.target.dataset.aliq; if (!k) return;
+    const [a, t] = k.split('.');
+    S.aliquotas[a] = Object.assign({}, S.aliquotas[a], { [t]: ev.target.value });
+    update();
+  });
+  $('#aliq-padrao').onclick = () => { S.aliquotas = {}; renderAliquotas(); update(); toast('Alíquotas voltaram ao padrão'); };
   const naoExemplo = el => { if (el.closest('#view-empresa')) S.exemplo = false; };
   document.addEventListener('input', ev => {
     const el = ev.target; if (!el.dataset || !el.dataset.k) return;
@@ -281,21 +313,33 @@
     const temRed = red.info && (red.info.reducaoIBS || red.info.reducaoCBS);
 
     // ----- Tela inicial: só o preço, o essencial e os botões de ação -----
+    const partesPreco = partes.map(p => `<i style="width:${(p[1] / tot * 100).toFixed(2)}%;background:${p[2]}"></i>`).join('');
+    const alq = r.aliquotas, mostraAlq = r.ano >= 2026;
     box.innerHTML = `
-      <div class="price-head">
-        <h2 class="ct">3 · Preço sugerido</h2>
-        <span>Cobre</span>
-        <span class="big">${brl(r.nota)}</span>
-        <span class="hint">${r.CBS + r.IBS > 0 ? `Serviço ${brl(r.preco)} + CBS/IBS ${brl(r.CBS + r.IBS)} na nota` : 'Valor total da nota fiscal'}</span>
-        <span class="hint ctx">${NOMES[r.regime]} · ${r.ano}</span>
+      <div class="price-hero">
+        <div class="price-head">
+          <div class="price-top"><span class="lbl">Cobre do cliente</span>
+            ${mostraAlq ? `<button type="button" class="aliq-chip${alq.alterada ? ' alt' : ''}" id="chip-aliq" title="Ver ou alterar as alíquotas">CBS ${pctA(alq.cbs)} · IBS ${pctA(alq.ibs)}${alq.alterada ? ' (alterada)' : ''}</button>` : ''}</div>
+          <span class="big">${brl(r.nota)}</span>
+          <span class="price-sub">${r.CBS + r.IBS > 0 ? `Serviço ${brl(r.preco)} + CBS/IBS ${brl(r.CBS + r.IBS)} na nota` : 'Valor total da nota fiscal'}</span>
+        </div>
+        <div class="kpis">
+          <div class="kpi lucro"><span>Seu lucro</span><b>${brl(r.lucro)}</b><em>${pct(r.margemLiquida)} de margem</em></div>
+          <div class="kpi trib"><span>Total de tributos</span><b>${brl(tributos)}</b><em>${pct(tributos / (r.nota || 1))} da nota</em></div>
+          <div class="kpi"><span>Custos</span><b>${brl(r.custo)}</b><em>${brl(r.custoHora.valor)}/h</em></div>
+        </div>
+        <div style="display:grid;gap:6px">
+          <div class="bar" role="img" aria-label="Para onde vai o dinheiro da nota">${partesPreco}</div>
+          <div class="legend">${partes.map(p => `<span style="--dot:${p[2]}">${p[0]} ${pct(p[1] / tot)}</span>`).join('')}</div>
+        </div>
+        <span class="price-ctx">${NOMES[r.regime]} · ano ${r.ano}${r.teste ? ' · CBS/IBS de teste, sem cobrança' : ''}</span>
       </div>
-      <div class="kpis">
-        <div>Seu lucro<b>${brl(r.lucro)}</b><span>${pct(r.margemLiquida)} do preço</span></div>
-        <div>Custos<b>${brl(r.custo)}</b><span>${brl(r.custoHora.valor)}/h</span></div>
-        <div>Impostos<b>${brl(tributos)}</b><span>${pct(tributos / (r.nota || 1))} da nota</span></div>
-      </div>
-      ${alertas.length ? `<div style="padding:0 16px 14px;display:grid;gap:6px">${alertas.map(a => `<p class="alert">${esc(a)}</p>`).join('')}</div>` : ''}
-      <div class="actions"><button type="button" class="primary" id="copiar">Copiar orçamento</button>${navigator.share ? '<button type="button" id="compartilhar">Enviar (WhatsApp, e-mail…)</button>' : ''}</div>`;
+      <div class="price-foot">
+        ${alertas.map(a => `<p class="alert">${esc(a)}</p>`).join('')}
+        <div class="actions"><button type="button" class="primary" id="copiar">Copiar orçamento</button>${navigator.share ? '<button type="button" id="compartilhar">Enviar (WhatsApp, e-mail…)</button>' : ''}</div>
+      </div>`;
+    const chip = $('#chip-aliq'); if (chip) chip.onclick = () => ir('#aliquotas');
+    marcarAliquotas();
 
     // ----- Página "Como o preço é formado" -----
     corpo.innerHTML = `
@@ -316,8 +360,8 @@
           ${r.ir ? `<div><span>IRPJ e CSLL sobre o lucro</span><span>${brl(r.ir)}</span></div>` : ''}
           <div class="tot"><span>Lucro</span><span>${brl(r.lucro)}</span></div>
           <div class="tot"><span>Preço do serviço</span><span>${brl(r.preco)}</span></div>
-          ${r.CBS ? `<div><span>CBS (${pct(r.cbsAliq)})</span><span>${brl(r.CBS)}</span></div>` : ''}
-          ${r.IBS ? `<div><span>IBS (${pct(r.ibsAliq)})</span><span>${brl(r.IBS)}</span></div>` : ''}
+          ${r.CBS ? `<div><span>CBS (${pctA(r.cbsAliq)})</span><span>${brl(r.CBS)}</span></div>` : ''}
+          ${r.IBS ? `<div><span>IBS (${pctA(r.ibsAliq)})</span><span>${brl(r.IBS)}</span></div>` : ''}
           <div class="tot"><span>Valor da nota</span><span>${brl(r.nota)}</span></div>
           ${r.teste ? `<div class="sub"><span>Teste de 2026 destacado na nota, sem cobrança: CBS ${brl(r.teste.cbs)} · IBS ${brl(r.teste.ibs)}</span><span></span></div>` : ''}
         </div>
@@ -340,7 +384,7 @@
       <label class="f"><span>Juros ao mês (%)</span><input id="t-juros" class="num" inputmode="decimal" value="${esc(fmtIn(S.trabalho.jurosPct))}"></label></div>
       <div class="lines"><div><span>${par.n}× de</span><span>${brl(par.parcela)}</span></div><div class="sub"><span>Total a prazo</span><span>${brl(par.total)}</span></div></div></div>`;
 
-    anosBox.querySelectorAll('.yr').forEach(b => b.onclick = () => { S.empresa.ano = +b.dataset.ano; anoSel.value = b.dataset.ano; update(); });
+    anosBox.querySelectorAll('.yr').forEach(b => b.onclick = () => { S.empresa.ano = +b.dataset.ano; anoSel.value = b.dataset.ano; renderAliquotas(); update(); });
     const keep = (id, k) => { const el = $(id); el.oninput = () => { S.trabalho[k] = el.value; const pos = el.selectionStart; update(); const n2 = $(id); n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (er) { /* ok */ } }; };
     keep('#t-parcelas', 'parcelas'); keep('#t-juros', 'jurosPct');
     $('#copiar').onclick = () => copiar(textoOrcamento(r, s, par));

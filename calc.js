@@ -5,16 +5,35 @@
 
   // Alíquotas por ano. cbs/ibs = alíquota cheia do ano; iss = fração da alíquota municipal ainda vigente;
   // ibsProp = parte do ISS do DAS que já virou IBS (Simples); cobra = CBS/IBS efetivamente cobrados (2026 é teste).
+  // 2027 e 2028: CBS de 10,4% (referência de 10,5% da Resolução do Senado nº 61/2026, menos 0,1 ponto do art. 347
+  // da LC 214/2025) e IBS de 0,1% (0,05% estadual + 0,05% municipal, art. 344). De 2029 em diante: CBS de referência
+  // de 10,5% e IBS estimado em 17,7% no sistema completo, em transição de 10% ao ano. O usuário pode trocar
+  // qualquer valor na tela "Alíquotas de CBS e IBS" (veja aliquotasAno).
   const ANOS = {
     2026: { cbs: 0.009, ibs: 0.001, iss: 1.0, ibsProp: 0,   pisCofins: true,  cobra: false },
-    2027: { cbs: 0.087, ibs: 0.001, iss: 1.0, ibsProp: 0,   pisCofins: false, cobra: true },
-    2028: { cbs: 0.087, ibs: 0.001, iss: 1.0, ibsProp: 0,   pisCofins: false, cobra: true },
-    2029: { cbs: 0.088, ibs: 0.0177, iss: 0.9, ibsProp: 0.1, pisCofins: false, cobra: true },
-    2030: { cbs: 0.088, ibs: 0.0354, iss: 0.8, ibsProp: 0.2, pisCofins: false, cobra: true },
-    2031: { cbs: 0.088, ibs: 0.0531, iss: 0.7, ibsProp: 0.3, pisCofins: false, cobra: true },
-    2032: { cbs: 0.088, ibs: 0.0708, iss: 0.6, ibsProp: 0.4, pisCofins: false, cobra: true },
-    2033: { cbs: 0.088, ibs: 0.177,  iss: 0.0, ibsProp: 1.0, pisCofins: false, cobra: true }
+    2027: { cbs: 0.104, ibs: 0.001, iss: 1.0, ibsProp: 0,   pisCofins: false, cobra: true },
+    2028: { cbs: 0.104, ibs: 0.001, iss: 1.0, ibsProp: 0,   pisCofins: false, cobra: true },
+    2029: { cbs: 0.105, ibs: 0.0177, iss: 0.9, ibsProp: 0.1, pisCofins: false, cobra: true },
+    2030: { cbs: 0.105, ibs: 0.0354, iss: 0.8, ibsProp: 0.2, pisCofins: false, cobra: true },
+    2031: { cbs: 0.105, ibs: 0.0531, iss: 0.7, ibsProp: 0.3, pisCofins: false, cobra: true },
+    2032: { cbs: 0.105, ibs: 0.0708, iss: 0.6, ibsProp: 0.4, pisCofins: false, cobra: true },
+    2033: { cbs: 0.105, ibs: 0.177,  iss: 0.0, ibsProp: 1.0, pisCofins: false, cobra: true }
   };
+
+  // Alíquotas do ano, com as que o usuário digitou (em %, ex.: "10,4") no lugar das padrão.
+  // s.aliquotas = { 2027: { cbs: '10,4', ibs: '0,1' }, ... }; campo vazio = usa o padrão.
+  function aliquotasAno(s, ano) {
+    const base = ANOS[ano] || ANOS[2027];
+    const o = s && s.aliquotas && s.aliquotas[ano];
+    const A = Object.assign({}, base, { cbsPadrao: base.cbs, ibsPadrao: base.ibs, alterada: false });
+    if (o) for (const k of ['cbs', 'ibs']) {
+      const t = o[k];
+      if (t == null || !/\d/.test(String(t))) continue;
+      const v = n(t);
+      if (v >= 0 && v < 100) { A[k] = v / 100; if (Math.abs(A[k] - base[k]) > 1e-12) A.alterada = true; }
+    }
+    return A;
+  }
 
   // Simples Nacional (LC 123/2006): [limite RBT12, alíquota nominal, parcela a deduzir, % PIS+Cofins no DAS, % ISS no DAS]
   const SIMPLES = {
@@ -92,7 +111,7 @@
   function calcular(s, opts) {
     opts = opts || {};
     const ano = opts.ano || n(s.empresa.ano) || 2027;
-    const A = ANOS[ano] || ANOS[2027];
+    const A = aliquotasAno(s, ANOS[ano] ? ano : 2027);
     const regimeIn = opts.regime || s.empresa.regime;
     const regime = (regimeIn === 'simples_hibrido' && ano < 2027) ? 'simples' : regimeIn;
     const red = opts.reducao || s.reducao || { ibs: 0, cbs: 0 };
@@ -187,6 +206,7 @@
       ano, regime, custoHora: ch, maoDeObra, deslocamento, compras, outros: n(t.outros), credito, custo: C,
       tDentro, presuncao, tribDentro, ISS, issAliq, despVar, ir, lucro, margemLiquida: P > 0 ? lucro / P : 0,
       preco: P, CBS, IBS, cbsAliq: porFora ? cbsAliq : 0, ibsAliq: porFora ? ibsAliq : 0, nota, teste,
+      aliquotas: { cbs: A.cbs, ibs: A.ibs, alterada: A.alterada },
       creditoCliente, custoClienteEmpresa: nota - creditoCliente, simples: sn, avisos
     };
   }
@@ -197,7 +217,7 @@
     return { parcela: p, total: p * k, n: k };
   }
 
-  const api = { ANOS, SIMPLES, LIMITE_MEI, SUBLIMITE_SIMPLES, LIMITE_SIMPLES, calcular, custoHora, simplesEfetiva, anexoAplicado,
+  const api = { ANOS, aliquotasAno, SIMPLES, LIMITE_MEI, SUBLIMITE_SIMPLES, LIMITE_SIMPLES, calcular, custoHora, simplesEfetiva, anexoAplicado,
     presuncaoServicos, inssProLaboreAliq, parcelas, num: n };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calc = api;
 })(this);

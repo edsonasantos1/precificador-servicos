@@ -19,6 +19,7 @@
         { nome: 'Contabilidade', valor: 600 }, { nome: 'Softwares e sistemas', valor: 300 }, { nome: 'Veículo (manutenção e seguro)', valor: 650 }],
       proLabore: 6000, salarios: 2500, encargosPct: 36.2, pessoas: 2, horasDia: 8, diasMes: 21, produtividadePct: 85
     },
+    tarefas: ['Consertar a ventoinha', 'Limpar e fazer a manutenção'],
     servico: { item: '01.07', nbs: 0, cclass: '000001', respostas: {} },
     recentes: ['01.07', '14.02', '07.10'],
     trabalho: { horas: 6, materiais: 180, terceiros: '', outros: '', km: 30, rsKm: 1.1, horasViagem: '', pedagios: '',
@@ -28,6 +29,7 @@
     exemplo: false,
     empresa: { regime: 'simples', ano: 2027, rbt12: '', anexo: 'III', folha12: '', issPct: 5, dasMei: 86.05, lucroAlto: false },
     custos: { fixos: [{ nome: 'Aluguel', valor: '' }], proLabore: '', salarios: '', encargosPct: 36.2, pessoas: 1, horasDia: 8, diasMes: 21, produtividadePct: 85 },
+    tarefas: [],
     servico: { item: null, nbs: 0, cclass: '000001', respostas: {} },
     recentes: [],
     trabalho: { horas: '', materiais: '', terceiros: '', outros: '', km: '', rsKm: 1.1, horasViagem: '', pedagios: '',
@@ -46,6 +48,7 @@
   const carregar = obj => {
     const x = mesclar(clone(EXEMPLO), obj);
     if (!Array.isArray(x.recentes)) x.recentes = [];
+    if (!Array.isArray(x.tarefas) || (obj && !Array.isArray(obj.tarefas) && !x.exemplo)) x.tarefas = [];
     if (!Array.isArray(x.custos.fixos)) x.custos.fixos = [];
     if (!x.servico || typeof x.servico.respostas !== 'object') x.servico = clone(VAZIO.servico);
     return x;
@@ -118,6 +121,20 @@
     S = clone(VAZIO); fillForm(); renderServico(); update();
   };
 
+  // ---------- tarefas do orçamento ----------
+  function renderTarefas() {
+    const ul = $('#tarefas');
+    ul.innerHTML = S.tarefas.length
+      ? S.tarefas.map((t, i) => `<li><span>${esc(t)}</span><button type="button" data-rm="${i}" aria-label="Remover ${esc(t)}">×</button></li>`).join('')
+      : '<li class="hint" style="border:0;padding:0">Nenhuma tarefa ainda.</li>';
+    ul.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { S.tarefas.splice(+b.dataset.rm, 1); renderTarefas(); save(); });
+  }
+  $('#form-tarefa').onsubmit = e => {
+    e.preventDefault();
+    const inp = $('#nova-tarefa'), v = inp.value.trim(); if (!v) return;
+    S.tarefas.push(v); inp.value = ''; renderTarefas(); save(); inp.focus();
+  };
+
   // ---------- serviços ----------
   const busca = $('#busca'), lista = $('#resultados');
   fetch('servicos.json').then(r => r.json()).then(d => {
@@ -167,12 +184,13 @@
   }
 
   function renderServico() {
+    renderTarefas();
     const s = servicoAtual();
     $('#recentes').innerHTML = DB ? S.recentes.filter(i => DB.servicos.some(x => x.item === i)).map(i => {
       const x = DB.servicos.find(y => y.item === i);
       return `<button type="button" data-item="${i}" aria-pressed="${S.servico.item === i}" title="${esc(x.descricao)}">${esc(curto(x.descricao).split(/[,(]/)[0])}</button>`;
     }).join('') : '';
-    if (!s) { $('#svc-now').innerHTML = DB ? '<span class="hint">Escolha o serviço que vai orçar.</span>' : '<span class="hint">Carregando serviços…</span>'; $('#perguntas').innerHTML = ''; $('#nbs-box').innerHTML = ''; return; }
+    if (!s) { $('#svc-now').innerHTML = DB ? '<span class="hint">Nenhuma atividade escolhida. Sem ela, o cálculo segue sem redução de CBS/IBS.</span>' : '<span class="hint">Carregando serviços…</span>'; $('#perguntas').innerHTML = ''; $('#nbs-box').innerHTML = ''; return; }
     if (S.servico.nbs >= s.nbs.length) S.servico.nbs = 0;
     const nb = s.nbs[S.servico.nbs];
     S.servico.cclass = decidirClasse(nb);
@@ -265,7 +283,7 @@
     // ----- Tela inicial: só o preço, o essencial e os botões de ação -----
     box.innerHTML = `
       <div class="price-head">
-        <span class="eyebrow">Preço sugerido</span>
+        <h2 class="ct">3 · Preço sugerido</h2>
         <span>Cobre</span>
         <span class="big">${brl(r.nota)}</span>
         <span class="hint">${r.CBS + r.IBS > 0 ? `Serviço ${brl(r.preco)} + CBS/IBS ${brl(r.CBS + r.IBS)} na nota` : 'Valor total da nota fiscal'}</span>
@@ -337,7 +355,8 @@
     const hoje = new Date();
     const validade = new Date(hoje.getTime() + 15 * 864e5).toLocaleDateString('pt-BR');
     return [
-      'Orçamento' + (s ? ': ' + curto(s.descricao) : ''),
+      'Orçamento',
+      ...(S.tarefas.length ? ['Serviços:', ...S.tarefas.map(x => '- ' + x)] : (s ? [curto(s.descricao)] : [])),
       'Data: ' + hoje.toLocaleDateString('pt-BR'),
       'Valor: ' + brl(r.nota),
       r.CBS + r.IBS > 0 ? `(serviço ${brl(r.preco)} + CBS ${brl(r.CBS)} + IBS ${brl(r.IBS)})` : null,

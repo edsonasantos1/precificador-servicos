@@ -82,6 +82,13 @@ button.link { border: 0; background: none; color: var(--accent); padding: 2px 0;
 .ph { font: 700 1.2rem/1.2 var(--f-display) }
 .page .card > .sec:first-child { border-top: 0 }
 .price-head .ctx { margin-top: 6px }
+.ct { font: 700 1.2rem/1.2 var(--f-display); margin: 0 0 6px }
+.tarefas { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.tarefas li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 1rem }
+.tarefas li span { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.tarefas li button { border: 0; background: transparent; font-size: 1.2rem; padding: 2px 8px; color: var(--muted) }
+.add-tarefa { display: flex; gap: 8px }
+.add-tarefa input { flex: 1; min-width: 0; font-size: 1rem }
 .svc { display: grid; gap: 8px }
 .svc-now { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap }
 .svc-now b { font-weight: 600 }
@@ -224,17 +231,18 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
       <div class="stack">
         <div class="card"><div class="body">
           <div class="svc">
-            <span class="eyebrow">1 · Qual serviço?</span>
-            <div class="svc-now" id="svc-now"></div>
-            <div class="recents" id="recentes"></div>
-            <input id="busca" type="search" placeholder="Buscar pelo nome ou código (ex.: instalação, 17.19)" autocomplete="off" aria-label="Buscar serviço">
-            <div class="results" id="resultados" hidden></div>
-            <div id="perguntas" class="svc"></div>
+            <h2 class="ct">1 · O que precisa ser feito?</h2>
+            <p class="hint">Liste cada tarefa do serviço. Ex.: consertar a ventoinha, pintar o quarto.</p>
+            <ul class="tarefas" id="tarefas"></ul>
+            <form class="add-tarefa" id="form-tarefa">
+              <input id="nova-tarefa" type="text" placeholder="Ex.: consertar a ventoinha" autocomplete="off" aria-label="Nova tarefa">
+              <button type="submit" class="primary">Adicionar</button>
+            </form>
           </div>
         </div></div>
 
         <div class="card"><div class="body">
-          <span class="eyebrow">2 · Quanto trabalho dá?</span>
+          <h2 class="ct">2 · Quanto trabalho dá?</h2>
           <div class="main-in">
             <label class="f"><span>Horas de trabalho</span><input id="t-horas" class="num" inputmode="decimal" data-k="trabalho.horas" data-num></label>
             <label class="f"><span>Material (R$)</span><input id="t-materiais" class="num" inputmode="decimal" data-k="trabalho.materiais" data-num></label>
@@ -256,7 +264,7 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
       <button type="button" class="tile" data-go="#prazo"><b>Preço a prazo</b><span>Parcelas e juros</span></button>
       <button type="button" class="tile" data-go="#anos"><b>Preço em outros anos</b><span>Efeito da reforma tributária</span></button>
       <button type="button" class="tile" data-go="#ajustes"><b>Mais ajustes</b><span>Terceiros, viagem, comissão, ano</span></button>
-      <button type="button" class="tile" data-go="#empresa"><b>Minha empresa e custos</b><span>Regime, despesas e horas</span></button>
+      <button type="button" class="tile" data-go="#empresa"><b>Minha empresa e custos</b><span>Atividade, regime, despesas e horas</span></button>
     </nav>
   </section>
 
@@ -276,7 +284,6 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
           <label class="f"><span>Ano do cálculo</span><select id="empresa-ano" data-k="empresa.ano" data-num></select></label>
         </div>
       </div></div>
-      <div id="nbs-box"></div>
       <button type="button" class="primary voltar">Voltar ao orçamento</button>
     </div>
   </section>
@@ -331,6 +338,19 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
         </div>
         <label class="chk" data-show="presumido real"><input type="checkbox" id="empresa-lucroalto" data-k="empresa.lucroAlto"><span>O lucro passa de R$ 20 mil por mês (adicional de 10% do IRPJ). No Presumido, se o faturamento estiver preenchido, o app calcula o adicional sozinho.</span></label>
         <p class="hint" id="hint-regime"></p>
+      </div></div>
+
+      <div class="card"><div class="body">
+        <h2>Atividade da empresa (serviço fiscal)</h2>
+        <p class="hint">É a atividade permitida no CNPJ, pela lista da LC 116. Define a redução de CBS/IBS. Escolha uma vez; vale para todos os orçamentos.</p>
+        <div class="svc">
+          <div class="svc-now" id="svc-now"></div>
+          <div class="recents" id="recentes"></div>
+          <input id="busca" type="search" placeholder="Buscar pelo nome ou código (ex.: instalação, 17.19)" autocomplete="off" aria-label="Buscar atividade">
+          <div class="results" id="resultados" hidden></div>
+          <div id="perguntas" class="svc"></div>
+          <div id="nbs-box"></div>
+        </div>
       </div></div>
 
       <div class="card"><div class="body">

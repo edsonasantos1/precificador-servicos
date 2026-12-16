@@ -379,14 +379,5 @@
 
   $('#mb-ver').onclick = () => $('#preco').scrollIntoView({ behavior: 'smooth', block: 'start' });
   fillForm(); renderServico(); mostrar(); update();
-  if ('serviceWorker' in navigator) {
-    try {
-      const tinhaVersao = !!navigator.serviceWorker.controller;
-      navigator.serviceWorker.register('sw.js').catch(() => {});
-      // Quando uma versão nova assume, oferece recarregar (não recarrega sozinho para não perder o que está sendo digitado).
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (tinhaVersao) toast('Nova versão do app disponível.', { texto: 'Atualizar', fn: () => location.reload() });
-      });
-    } catch (e) { /* sem suporte */ }
-  }
+  // Instalação, offline e atualização ficam em pwa.js.
 })();

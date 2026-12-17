@@ -107,9 +107,10 @@ button.link { border: 0; background: none; color: var(--accent); padding: 2px 0;
 .svc { display: grid; gap: 8px }
 .svc-now { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap }
 .svc-now b { font-weight: 600 }
-.recents { display: flex; flex-wrap: wrap; gap: 6px }
-.recents button { font-size: .8rem; padding: 3px 10px; border-radius: 99px }
-.recents button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft) }
+.salvar-bar { position: sticky; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 5; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow) }
+.salvar-bar .st { font-size: .85rem; color: var(--muted) }
+.salvar-bar.sujo { border-color: var(--warn); background: var(--warn-soft) }
+.salvar-bar.sujo .st { color: var(--warn); font-weight: 600 }
 .results { display: grid; max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: 8px }
 .results button { text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; background: transparent }
 .results button:hover { background: var(--accent-soft) }
@@ -288,7 +289,7 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
       <button type="button" class="primary" id="btn-novo">+ Novo orçamento</button>
       <button type="button" id="btn-salvos" data-go="#salvos">Orçamentos salvos <span class="chip" id="n-salvos">0</span></button>
     </div>
-    <p class="alert" id="aviso-exemplo" hidden style="margin-bottom:12px">Os dados da empresa são de exemplo. <button type="button" class="link" id="cfg-agora">Preencher os da minha empresa</button></p>
+    <p class="alert" id="aviso-exemplo" hidden style="margin-bottom:12px"><span id="aviso-exemplo-txt">Os dados da empresa são de exemplo.</span> <button type="button" class="link" id="cfg-agora">Preencher os da minha empresa</button></p>
     <div class="quick">
       <div class="stack">
         <div class="card"><div class="body">
@@ -328,7 +329,7 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
       <button type="button" class="tile" data-go="#anos"><b>Preço em outros anos</b><span>Efeito da reforma tributária</span></button>
       <button type="button" class="tile" data-go="#aliquotas"><b>Alíquotas de CBS e IBS</b><span>Ver ou alterar os percentuais</span></button>
       <button type="button" class="tile" data-go="#ajustes"><b>Mais ajustes</b><span>Terceiros, viagem, comissão, ano</span></button>
-      <button type="button" class="tile" data-go="#empresa"><b>Minha empresa e custos</b><span>Atividade, regime, despesas e horas</span></button>
+      <button type="button" class="tile" data-go="#empresa"><b id="tile-empresa">Minha empresa e custos</b><span>Atividade, regime, despesas e horas</span></button>
     </nav>
   </section>
 
@@ -404,6 +405,7 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
       <p class="hint">Preencha uma vez. O app guarda neste aparelho e usa em todos os orçamentos.</p>
       <div class="card"><div class="body">
         <h2>Sua empresa</h2>
+        <label class="f"><span>Nome da empresa</span><input id="empresa-nome" type="text" data-k="empresa.nome" autocomplete="organization" placeholder="Ex.: Silva Refrigeração"></label>
         <div class="row">
           <label class="f"><span>Regime tributário</span>
             <select id="empresa-regime" data-k="empresa.regime">
@@ -431,7 +433,6 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
         <p class="hint">É a atividade permitida no CNPJ, pela lista da LC 116. Define a redução de CBS/IBS. Escolha uma vez; vale para todos os orçamentos.</p>
         <div class="svc">
           <div class="svc-now" id="svc-now"></div>
-          <div class="recents" id="recentes"></div>
           <input id="busca" type="search" placeholder="Buscar pelo nome ou código (ex.: instalação, 17.19)" autocomplete="off" aria-label="Buscar atividade">
           <div class="results" id="resultados" hidden></div>
           <div id="perguntas" class="svc"></div>
@@ -465,9 +466,13 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
       </div></div>
 
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" class="primary" id="cfg-pronto">Pronto, fazer orçamento</button>
+        <button type="button" id="cfg-pronto">Voltar ao orçamento</button>
         <button type="button" id="btn-exemplo">Usar dados de exemplo</button>
         <button type="button" id="btn-limpar">Apagar tudo e começar do zero</button>
+      </div>
+      <div class="salvar-bar" id="salvar-bar">
+        <button type="button" class="primary" id="cfg-salvar">Salvar dados</button>
+        <span class="st" id="cfg-status" role="status"></span>
       </div>
       <div class="card"><div class="body">
         <h2>Cópia de segurança</h2>

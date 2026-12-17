@@ -48,7 +48,7 @@
 
   const EXEMPLO = {
     exemplo: true, cliente: '', orcId: null,
-    empresa: { regime: 'simples', ano: 2027, rbt12: 360000, anexo: 'III', folha12: 90000, issPct: 5, dasMei: 86.05, lucroAlto: false },
+    empresa: { nome: '', regime: 'simples', ano: 2027, rbt12: 360000, anexo: 'III', folha12: 90000, issPct: 5, dasMei: 86.05, lucroAlto: false },
     custos: {
       fixos: [{ nome: 'Aluguel e condomínio', valor: 2200 }, { nome: 'Energia, internet e telefone', valor: 450 },
         { nome: 'Contabilidade', valor: 600 }, { nome: 'Softwares e sistemas', valor: 300 }, { nome: 'Veículo (manutenção e seguro)', valor: 650 }],
@@ -56,14 +56,14 @@
     },
     tarefas: ['Consertar a ventoinha', 'Limpar e fazer a manutenção'],
     servico: { item: '01.07', nbs: 0, cclass: '000001', respostas: {} },
-    recentes: ['01.07', '14.02', '07.10'],
+    recentes: [],
     aliquotas: {},
     trabalho: { horas: 6, materiais: 180, terceiros: '', outros: '', km: 30, rsKm: 1.1, horasViagem: '', pedagios: '',
       comissaoPct: 3, margemPct: 20, comprasComCreditoPct: 100, parcelas: 3, jurosPct: 2 }
   };
   const VAZIO = {
     exemplo: false, cliente: '', orcId: null,
-    empresa: { regime: 'simples', ano: 2027, rbt12: '', anexo: 'III', folha12: '', issPct: 5, dasMei: 86.05, lucroAlto: false },
+    empresa: { nome: '', regime: 'simples', ano: 2027, rbt12: '', anexo: 'III', folha12: '', issPct: 5, dasMei: 86.05, lucroAlto: false },
     custos: { fixos: [{ nome: 'Aluguel', valor: '' }], proLabore: '', salarios: '', encargosPct: 36.2, pessoas: 1, horasDia: 8, diasMes: 21, produtividadePct: 85 },
     tarefas: [],
     servico: { item: null, nbs: 0, cclass: '000001', respostas: {} },
@@ -92,15 +92,36 @@
     return x;
   };
   try { const raw = localStorage.getItem(KEY); if (raw) S = carregar(JSON.parse(raw)); } catch (e) { /* sem armazenamento */ }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignora */ } };
+  // ---------- dados da empresa: só valem depois de "Salvar dados" ----------
+  // Na tela #empresa as mudanças ficam num rascunho (S), mas o que vai para o armazenamento é a última versão salva.
+  const dadosEmpresa = x => {
+    const { ano, ...empresa } = x.empresa;
+    return { empresa, custos: x.custos, servico: x.servico, rsKm: x.trabalho.rsKm };
+  };
+  const aplicarEmpresa = (x, d) => {
+    const d2 = clone(d);
+    x.empresa = Object.assign({}, d2.empresa, { ano: x.empresa.ano });
+    x.custos = d2.custos; x.servico = d2.servico; x.trabalho.rsKm = d2.rsKm;
+  };
+  let salvoEmpresa = null; // versão salva enquanto a tela #empresa está aberta
+  const empresaAlterada = () => !!salvoEmpresa && JSON.stringify(dadosEmpresa(S)) !== JSON.stringify(salvoEmpresa);
+  const save = () => {
+    let out = S;
+    if (salvoEmpresa) { out = clone(S); aplicarEmpresa(out, salvoEmpresa); }
+    try { localStorage.setItem(KEY, JSON.stringify(out)); } catch (e) { /* ignora */ }
+  };
   const get = p => p.split('.').reduce((o, k) => o?.[k], S);
   const set = (p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.reduce((o, k) => o[k], S)[last] = v; };
 
   // ---------- telas ----------
   // Tela inicial (orçamento) + páginas de apoio, escolhidas pelo # do endereço.
   const VISTAS = { '#empresa': 'empresa', '#ajustes': 'ajustes', '#calculo': 'calculo', '#anos': 'anos', '#prazo': 'prazo', '#aliquotas': 'aliquotas', '#salvos': 'salvos' };
+  let vistaAtual = null;
   function mostrar() {
     const v = VISTAS[location.hash] || 'orcamento';
+    if (vistaAtual === 'empresa' && v !== 'empresa') sairEmpresa();
+    if (v === 'empresa' && vistaAtual !== 'empresa') { salvoEmpresa = clone(dadosEmpresa(S)); marcarEmpresa(); }
+    vistaAtual = v;
     ['orcamento', 'empresa', 'ajustes', 'calculo', 'anos', 'prazo', 'aliquotas', 'salvos'].forEach(n => { $('#view-' + n).hidden = n !== v; });
     $('#mobilebar').hidden = v !== 'orcamento';
     $('#go-orcamento').hidden = v === 'orcamento';
@@ -114,6 +135,28 @@
   document.querySelectorAll('.voltar').forEach(b => { b.onclick = inicio; });
   $('#cfg-agora').onclick = () => ir('#empresa');
   $('#go-orcamento').onclick = $('#cfg-pronto').onclick = inicio;
+
+  function salvarEmpresa() {
+    S.exemplo = false; S.empresaSalvaEm = new Date().toISOString();
+    salvoEmpresa = clone(dadosEmpresa(S)); save(); marcarEmpresa(); update();
+    toast('Dados da empresa salvos');
+  }
+  function sairEmpresa() {
+    if (empresaAlterada()) {
+      if (window.confirm('Você mudou os dados da empresa e não salvou.\n\nOK = salvar as mudanças\nCancelar = descartar e manter os dados anteriores')) salvarEmpresa();
+      else { aplicarEmpresa(S, salvoEmpresa); fillForm(); renderServico(); toast('Mudanças descartadas'); }
+    }
+    salvoEmpresa = null; update();
+  }
+  function marcarEmpresa() {
+    const sujo = empresaAlterada();
+    $('#salvar-bar').classList.toggle('sujo', sujo);
+    $('#cfg-salvar').disabled = !sujo;
+    $('#cfg-status').textContent = sujo ? 'Há mudanças não salvas' : S.empresaSalvaEm ? 'Dados salvos em ' + new Date(S.empresaSalvaEm).toLocaleDateString('pt-BR') : S.exemplo ? 'Usando dados de exemplo' : 'Nada alterado';
+  }
+  $('#cfg-salvar').onclick = salvarEmpresa;
+  // Fechar ou recarregar a página com mudanças não salvas: o navegador pergunta antes.
+  window.addEventListener('beforeunload', ev => { if (empresaAlterada()) { ev.preventDefault(); ev.returnValue = ''; } });
 
   // ---------- campos ----------
   const anoSel = $('#empresa-ano');
@@ -155,12 +198,11 @@
     update();
   });
   $('#aliq-padrao').onclick = () => { S.aliquotas = {}; renderAliquotas(); update(); toast('Alíquotas voltaram ao padrão'); };
-  const naoExemplo = el => { if (el.closest('#view-empresa')) S.exemplo = false; };
   document.addEventListener('input', ev => {
     const el = ev.target; if (!el.dataset || !el.dataset.k) return;
     let v = el.type === 'checkbox' ? el.checked : el.value;
     if (el.hasAttribute('data-num') && el.tagName === 'SELECT') v = Number(v);
-    set(el.dataset.k, v); naoExemplo(el); update();
+    set(el.dataset.k, v); update();
   });
   const passo = d => { const m = Math.max(0, Math.min(80, C.num(S.trabalho.margemPct) + d)); S.trabalho.margemPct = m; $('#t-margem').value = fmtMask(m, 'pct'); update(); };
   $('#m-menos').onclick = () => passo(-5); $('#m-mais').onclick = () => passo(5);
@@ -172,19 +214,20 @@
       r.innerHTML = `<input id="fixo-nome-${i}" aria-label="Despesa" value="${esc(f.nome)}" placeholder="Despesa">
         <input id="fixo-valor-${i}" class="num" data-mask="moeda" inputmode="decimal" aria-label="Valor mensal em reais" value="${esc(fmtMask(f.valor, 'moeda'))}" placeholder="R$/mês">
         <button type="button" aria-label="Remover ${esc(f.nome)}">×</button>`;
-      r.children[0].addEventListener('input', e => { f.nome = e.target.value; S.exemplo = false; save(); });
-      r.children[1].addEventListener('input', e => { f.valor = e.target.value; S.exemplo = false; update(); });
+      r.children[0].addEventListener('input', e => { f.nome = e.target.value; update(); });
+      r.children[1].addEventListener('input', e => { f.valor = e.target.value; update(); });
       r.children[2].addEventListener('click', () => { S.custos.fixos.splice(i, 1); renderFixos(); update(); });
       box.appendChild(r);
     });
   }
   $('#add-fixo').onclick = () => { S.custos.fixos.push({ nome: '', valor: '' }); renderFixos(); $('#fixo-nome-' + (S.custos.fixos.length - 1)).focus(); };
-  $('#btn-exemplo').onclick = () => { S = clone(EXEMPLO); fillForm(); renderServico(); update(); };
+  const confirmarEmpresa = () => { if (salvoEmpresa) salvoEmpresa = clone(dadosEmpresa(S)); };
+  $('#btn-exemplo').onclick = () => { S = clone(EXEMPLO); confirmarEmpresa(); fillForm(); renderServico(); update(); };
   const limpar = $('#btn-limpar');
   limpar.onclick = () => {
     if (limpar.dataset.confirmar !== '1') { limpar.dataset.confirmar = '1'; limpar.textContent = 'Toque de novo para apagar'; setTimeout(() => { limpar.dataset.confirmar = ''; limpar.textContent = 'Apagar tudo e começar do zero'; }, 4000); return; }
     limpar.dataset.confirmar = ''; limpar.textContent = 'Apagar tudo e começar do zero';
-    S = clone(VAZIO); fillForm(); renderServico(); update();
+    S = clone(VAZIO); confirmarEmpresa(); fillForm(); renderServico(); update();
   };
 
   // ---------- tarefas do orçamento ----------
@@ -230,11 +273,9 @@
   });
   function escolher(item) {
     if (S.servico.item !== item) S.servico = { item, nbs: 0, cclass: null, respostas: {} };
-    S.recentes = [item, ...S.recentes.filter(x => x !== item)].slice(0, 6);
     busca.value = ''; lista.hidden = true; renderServico(); update();
   }
   lista.addEventListener('click', e => { const b = e.target.closest('button[data-item]'); if (b) escolher(b.dataset.item); });
-  $('#recentes').addEventListener('click', e => { const b = e.target.closest('button[data-item]'); if (b) escolher(b.dataset.item); });
 
   const servicoAtual = () => DB && S.servico.item ? DB.servicos.find(s => s.item === S.servico.item) : null;
 
@@ -252,10 +293,6 @@
   function renderServico() {
     renderTarefas();
     const s = servicoAtual();
-    $('#recentes').innerHTML = DB ? S.recentes.filter(i => DB.servicos.some(x => x.item === i)).map(i => {
-      const x = DB.servicos.find(y => y.item === i);
-      return `<button type="button" data-item="${i}" aria-pressed="${S.servico.item === i}" title="${esc(x.descricao)}">${esc(curto(x.descricao).split(/[,(]/)[0])}</button>`;
-    }).join('') : '';
     if (!s) { $('#svc-now').innerHTML = DB ? '<span class="hint">Nenhuma atividade escolhida. Sem ela, o cálculo segue sem redução de CBS/IBS.</span>' : '<span class="hint">Carregando serviços…</span>'; $('#perguntas').innerHTML = ''; $('#nbs-box').innerHTML = ''; return; }
     if (S.servico.nbs >= s.nbs.length) S.servico.nbs = 0;
     const nb = s.nbs[S.servico.nbs];
@@ -293,10 +330,23 @@
   };
   let ultimo = null, ultimoTexto = '';
 
+  // Alerta da tela inicial: só aparece se a empresa ainda está com os dados de exemplo ou sem custos preenchidos.
+  const temValor = v => C.num(v) > 0;
+  function avisoEmpresa() {
+    const d = salvoEmpresa ? Object.assign(clone(S), salvoEmpresa) : S;
+    const exemplo = S.exemplo && JSON.stringify(dadosEmpresa(S)) === JSON.stringify(dadosEmpresa(EXEMPLO));
+    const vazio = !S.exemplo && !temValor(d.custos.proLabore) && !temValor(d.custos.salarios) && !d.custos.fixos.some(f => temValor(f.valor));
+    $('#aviso-exemplo').hidden = !(exemplo || vazio);
+    $('#aviso-exemplo-txt').textContent = exemplo ? 'Os dados da empresa são de exemplo.' : 'Os custos da empresa ainda não foram preenchidos.';
+    const nome = String(S.empresa.nome || '').trim();
+    $('#tile-empresa').textContent = nome || 'Minha empresa e custos';
+  }
+
   function update() {
     save();
     const e = S.empresa, reg = e.regime;
-    $('#aviso-exemplo').hidden = !S.exemplo;
+    avisoEmpresa();
+    if (salvoEmpresa) marcarEmpresa();
     document.querySelectorAll('[data-show]').forEach(el => { el.hidden = !el.dataset.show.split(' ').includes(reg); });
     $('#hint-regime').textContent = HINTS[reg] || '';
     const red = reducao();
@@ -435,6 +485,7 @@
     const hoje = new Date();
     const validade = new Date(hoje.getTime() + 15 * 864e5).toLocaleDateString('pt-BR');
     return [
+      String(S.empresa.nome || '').trim() || null,
       'Orçamento',
       S.cliente ? 'Cliente: ' + S.cliente : null,
       ...(S.tarefas.length ? ['Serviços:', ...S.tarefas.map(x => '- ' + x)] : (s ? [curto(s.descricao)] : [])),
@@ -486,7 +537,7 @@
       delete o.app; delete o.exportadoEm;
       if (Array.isArray(o.orcamentos)) { ORCS = o.orcamentos.filter(x => x && x.id); gravarOrcs(); }
       delete o.orcamentos;
-      S = carregar(o); S.exemplo = false; fillForm(); renderServico(); update(); toast('Dados restaurados');
+      S = carregar(o); S.exemplo = false; confirmarEmpresa(); fillForm(); renderServico(); update(); toast('Dados restaurados');
     }).catch(() => toast('Este arquivo não é uma cópia do Precificador.')).finally(() => { ev.target.value = ''; });
   };
 

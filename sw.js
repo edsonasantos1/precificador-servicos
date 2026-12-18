@@ -1,6 +1,6 @@
 /* Service worker: guarda o app para funcionar offline. Troque VERSAO a cada publicação. */
-const VERSAO = 'precificador-2026-12-17a';
-const ARQUIVOS = ['./', 'index.html', 'calc.js', 'app.js', 'pwa.js', 'servicos.json', 'manifest.webmanifest',
+const VERSAO = 'precificador-2026-12-18a';
+const ARQUIVOS = ['./', 'index.html', 'calc.js', 'app.js', 'voz.js', 'pwa.js', 'servicos.json', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png',
   'termos.html', 'privacidade.html', 'fonts/fonts.css', 'fonts/ibm-plex-sans.woff2', 'fonts/ibm-plex-mono-400.woff2',
   'fonts/ibm-plex-mono-500.woff2', 'fonts/space-grotesk.woff2'];

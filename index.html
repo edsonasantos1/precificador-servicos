@@ -104,6 +104,14 @@ button.link { border: 0; background: none; color: var(--accent); padding: 2px 0;
 .add-tarefa { display: flex; gap: 8px }
 .add-tarefa input { flex: 1; min-width: 0 }
 .add-tarefa button, .fixo button { height: 46px }
+div.f { display: grid; gap: 4px; font-size: .84rem; color: var(--muted); min-width: 0 }
+.com-voz { display: flex; gap: 8px }
+.com-voz input { flex: 1; min-width: 0 }
+button.mic { width: 46px; height: 46px; flex: none; padding: 0; display: grid; place-items: center; color: var(--accent) }
+button.mic svg { width: 22px; height: 22px; fill: currentColor }
+button.mic.ouvindo { background: #c62828; border-color: #c62828; color: #fff; animation: ouvindo 1.2s ease-in-out infinite }
+@keyframes ouvindo { 0%, 100% { box-shadow: 0 0 0 0 rgb(198 40 40 / .45) } 50% { box-shadow: 0 0 0 7px rgb(198 40 40 / 0) } }
+@media (prefers-reduced-motion: reduce) { button.mic.ouvindo { animation: none } }
 .svc { display: grid; gap: 8px }
 .svc-now { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap }
 .svc-now b { font-weight: 600 }
@@ -295,11 +303,12 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
         <div class="card"><div class="body">
           <div class="svc">
             <h2 class="ct"><span class="n">1</span>O que precisa ser feito?</h2>
-            <label class="f"><span>Cliente (opcional)</span><input id="o-cliente" type="text" data-k="cliente" autocomplete="off" placeholder="Nome do cliente"></label>
-            <p class="hint">Liste cada tarefa do serviço. Ex.: consertar a ventoinha, pintar o quarto.</p>
+            <div class="f"><label for="o-cliente">Cliente (opcional)</label><div class="com-voz"><input id="o-cliente" type="text" data-k="cliente" autocomplete="off" placeholder="Nome do cliente"><button type="button" class="mic" data-voz="o-cliente" aria-label="Falar o nome do cliente" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1a7 7 0 0 0 6-6.9h-2Z"/></svg></button></div></div>
+            <p class="hint">Liste cada tarefa do serviço. Ex.: consertar a ventoinha, pintar o quarto. Toque no microfone para falar; para ditar várias de uma vez, diga “vírgula” entre elas.</p>
             <ul class="tarefas" id="tarefas"></ul>
             <form class="add-tarefa" id="form-tarefa">
               <input id="nova-tarefa" type="text" placeholder="Ex.: consertar a ventoinha" autocomplete="off" aria-label="Nova tarefa">
+              <button type="button" class="mic" data-voz="nova-tarefa" data-voz-modo="tarefas" aria-label="Falar as tarefas" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1a7 7 0 0 0 6-6.9h-2Z"/></svg></button>
               <button type="submit" class="primary">Adicionar</button>
             </form>
           </div>
@@ -502,6 +511,7 @@ dialog.instalar .fim { display: flex; justify-content: flex-end; gap: 8px }
 
 <script src="calc.js"></script>
 <script src="app.js"></script>
+<script src="voz.js"></script>
 <script src="pwa.js"></script>
 <!--BODY-END-->
 </body>
